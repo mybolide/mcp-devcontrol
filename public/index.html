@@ -92,11 +92,8 @@
       .metric strong { display: block; font-size: 26px; font-weight: 740; letter-spacing: -0.8px; color: #172437; }
       .metric span { font-size: 12.5px; color: #5a6c81; }
       .metric.warn strong { color: var(--warn); }
-      /* 收件箱卡片按可用宽度自动铺开；早期只有 280px 一列，宽屏上整列吊在左边一大片空白。
-         长文（冻结命令那种）在卡片里折行，不把卡片撑成一根窄长条。 */
+      /* 卡片网格：记忆页的「待提炼」还在用（收件箱已经改成表格，见下面的 #inbox-table） */
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
-      #inbox .card { min-width: 0; }
-      #inbox .card .mu { word-break: break-word; }
       /* 一个需求下可能有好几条可复用的 Path：每条做成一块可点的选项，
          按钮和它的说明绑在一起，人不会点错行 */
       .opts { display: grid; gap: 8px; margin-top: 10px; }
@@ -132,6 +129,28 @@
       #reqs-table th:nth-child(4) { width: 22%; }
       #reqs-table th:nth-child(5) { width: 24%; }
       #reqs-table th:nth-child(6) { width: 15%; }
+      /* 收件箱：一行一件事，动作固定在右侧。
+         早先是卡片，每块自成一体：人得逐块读标题才知道这是需求还是 Bug，
+         也数不出「一共几件、各要干什么」。表格让眼睛走直线，动作永远在同一个位置。
+         列宽同样写在 th 上（colgroup 在窄屏卡片模式里不失效，会把格子压成竖条）。 */
+      #inbox-table { table-layout: fixed; }
+      #inbox-table th:nth-child(1) { width: 9%; }
+      #inbox-table th:nth-child(2) { width: 27%; }
+      #inbox-table th:nth-child(3) { width: 38%; }
+      #inbox-table th:nth-child(4) { width: 26%; text-align: right; }
+      #inbox-table td { vertical-align: top; }
+      #inbox-table .subject { font-weight: 660; color: #1c2b3f; }
+      #inbox-table .ops { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+      .kindtag {
+        display: inline-block; white-space: nowrap; font-size: 11.5px; font-weight: 730;
+        padding: 3px 9px; border-radius: 8px; background: #eef5ff; color: #24568a; border: 1px solid #d8e6f8;
+      }
+      .kindtag.bug { background: #fdf1f3; color: var(--red); border-color: #f3d3d8; }
+      .kindtag.q { background: #fff7e8; color: #a86b1a; border-color: #f2ddb4; }
+      .kindtag.mem { background: #f4efff; color: #6a45b0; border-color: #e0d4f7; }
+      .kindtag.att { background: #f2f4f7; color: #536880; border-color: #e2e7ee; }
+      /* 人的一句话：贴在事由下面，不抢正文，但一眼看得见 */
+      .note-line { margin-top: 6px; padding: 3px 8px; font-size: 12px; color: #6f5f31; background: #fffdf1; border-left: 2px solid #ecd9a3; overflow-wrap: anywhere; }
       #tasks td:nth-child(3) { min-width: 220px; }
       #tasks td:nth-child(5) { min-width: 280px; }
       #reqs td:nth-child(1), #tasks td:nth-child(1), #reqs td:nth-child(3) { white-space: nowrap; }
@@ -149,11 +168,14 @@
          固定列宽要关掉，否则 th 的百分比仍会把每个格子压成竖线（实测踩过） */
       @media (max-width: 900px) {
         #reqs-table { table-layout: auto; }
+        #inbox-table { table-layout: auto; }
         .panel table { min-width: 0; }
         thead { display: none; }
         tbody tr { display: block; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
         tbody td { display: block; width: auto !important; border: 0; padding: 2px 0; white-space: normal; }
         tbody td.nw { display: inline-block; margin-right: 10px; }
+        /* 卡片模式里动作排在正文下面、靠左：屏幕窄，右对齐会让人找不到按钮 */
+        #inbox-table .ops { justify-content: flex-start; margin-top: 8px; }
       }
       tr:last-child td { border-bottom: 0; }
       code, .mono { font-family: var(--font-mono); font-size: 12.5px; color: #33465d; }
@@ -185,6 +207,11 @@
       .sheet-inner { padding: 22px 24px 4px; }
       .sheet-inner h2 { margin-bottom: 6px; }
       .sheet-inner .desc { font-size: 13.5px; color: #526276; margin: 0 0 18px; line-height: 1.55; }
+      /* 弹窗里的小标题：把「事实」和「动作」分开，又不跟 h2 抢层级 */
+      .sheet-inner .h { margin: 16px 0 6px; font-size: 12.5px; font-weight: 700; color: #344258; }
+      /* 事项详情要放验收清单和路径表，比表单弹层宽一点 */
+      #item-detail { width: min(720px, calc(100vw - 32px)); }
+      .sheet-inner .accs, .sheet-inner .opts { margin-top: 6px; }
       .field { margin-bottom: 15px; }
       .field > label { display: block; font-size: 12.5px; font-weight: 660; color: #344258; margin-bottom: 5px; }
       .field > input, .field > textarea, .field > select { width: 100%; }
@@ -317,7 +344,13 @@
           <p class="sub">批准需求与 Path、回答 Agent 的提问、裁决 Bug、把隔离区里的经验提炼成通则。其余工序由内核和 Agent 走完。</p>
         </div>
         <div class="metrics" id="metrics"></div>
-        <div class="grid" id="inbox"></div>
+        <div class="panel">
+          <table id="inbox-table">
+            <!-- 列宽写在 th 上（见 CSS）：窄屏 thead 一隐藏，列宽规则自然失效 -->
+            <thead><tr><th>类型</th><th>事项</th><th>要点</th><th>操作</th></tr></thead>
+            <tbody id="inbox"></tbody>
+          </table>
+        </div>
         <div class="panel" style="margin-top: 18px">
           <h2>新建</h2>
           <div class="form-row">
@@ -496,6 +529,17 @@
           <button class="btn" type="button" id="task-detail-close">关闭</button>
         </div>
       </dialog>
+      <!-- 收件箱的详情：一件事的全貌 + 在这里就能定的按钮。
+           人不必先在表格里确认、再跳到别处操作——看和定在同一个窗口里完成。 -->
+      <dialog class="sheet" id="item-detail">
+        <div class="sheet-inner">
+          <h2 id="item-detail-title"></h2>
+          <div id="item-detail-body"></div>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" type="button" id="item-detail-close">关闭</button>
+        </div>
+      </dialog>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -515,6 +559,9 @@
         "memory.drop": "已丢弃",
         "release.ship": "已发布",
         "settings.save": "设置已保存",
+        note: "已记下备注",
+        "path.approve": "已批准这条 Path",
+        "path.revoke": "已驳回这条 Path"
       };
       let toastTimer = null;
       // 操作结果用一条会自己消失的提示，不再在页面底部养一块 JSON
@@ -576,7 +623,12 @@
       async function owner(action, payload) {
         const res = await api("/api/owner", { action, payload, project: currentProject || undefined });
         show(res, action);
-        if (res.ok) await tick(true);
+        if (res.ok) {
+          // 详情弹窗里的动作：做完就收起弹窗。人已经定了，不用再看一遍同一件事
+          const dlg = $("item-detail");
+          if (dlg?.open) dlg.close();
+          await tick(true);
+        }
         return res;
       }
 
@@ -843,30 +895,58 @@
         return `${head}${more}`;
       }
       function renderInbox(s) {
-        const cards = [];
+        const items = inboxItems(s);
+        $("inbox").innerHTML =
+          items.map(inboxRow).join("") || `<tr><td colspan="4" class="empty">没有待处理项，交给 Agent 继续跑就行。</td></tr>`;
+        $("n-inbox").textContent = String(items.length);
+      }
+      /**
+       * 收件箱的一行 = 一件「等人定」的事。
+       *
+       * 六种来源（草稿需求、单批 Path、Agent 提问、待裁决 Bug、挂起待定、待提炼记忆）摊成同一种形状：
+       * 谁（key/id）、哪一类（kind/tone）、要人做什么（ops）、点开看什么（detail）。
+       * 判断都留在这里，表格和详情弹窗只是把同一种形状画两遍——两边因此不会说两套话。
+       */
+      function inboxItems(s) {
+        const notesOf = (id) => (s.notes ?? []).filter((n) => n.target === id);
+        // Path 是文件范围 + 冻结命令，可以跨需求复用。可选的是：还没绑需求的、已批准的，
+        // 以及**绑定在本需求上但还没批准**的那条——刚为本需求建的 Path 正是草稿，
+        // 少了它 Owner 只能去选别家的 Path 或者一条空命令的 Path（实测批不了）。
+        const pathChoices = (r) =>
+          s.paths.filter((p) => !p.requirement_id || p.status === "approved" || p.requirement_id === r.id);
+        const items = [];
+
         for (const r of s.requirements.filter((x) => x.status === "draft")) {
-          // Path 是文件范围 + 冻结命令，可以跨需求复用。可选的是：还没绑需求的、已批准的，
-          // 以及**绑定在本需求上但还没批准**的那条——刚为本需求建的 Path 正是草稿，
-          // 少了它 Owner 只能去选别家的 Path 或者一条空命令的 Path（实测批不了）。
-          const paths = s.paths
-            .filter((p) => !p.requirement_id || p.status === "approved" || p.requirement_id === r.id)
-            .map((p) => {
-              const rebind = Boolean(p.requirement_id && p.requirement_id !== r.id);
-              const label = rebind ? `复用 ${p.id} 并批准` : `批准 + ${p.id}`;
-              const boundReq = rebind ? s.requirements.find((x) => x.id === p.requirement_id) : null;
-              const binding = rebind
-                ? `<div class="mu" style="margin-top:4px;color:var(--warn)">当前关联：${esc(p.requirement_id)}${boundReq ? ` · ${esc(boundReq.title)}` : ""}。批准后将重新绑定到 ${esc(r.id)}。</div>`
-                : "";
-              return `<div class="opt">
-                <button class="btn primary" data-approve="${r.id}" data-path="${p.id}" data-rebind="${rebind ? "true" : "false"}">${label}</button>
-                <div class="mu">冻结命令：${cmdsHuman(p)}</div>${binding}</div>`;
-            })
-            .join("");
-          // 标题里已经写了编号就别再拼一遍（「FR-001 FR-001 …」看着像页面坏了）
-          const reqLabel = r.title.startsWith(r.id) ? r.title : `${r.id} ${r.title}`;
-          cards.push(`<div class="card req"><strong>${esc(reqLabel)}</strong>
-            <div class="mu">待批准需求 · ${r.acceptance.length} 条验收</div>
-            <div class="opts">${paths || `<span class="mu">没有可用的 Path</span>`}</div></div>`);
+          const cand = pathChoices(r);
+          const key = `req:${r.id}`;
+          // 只有一条可选时「同意」就是直接批。有多条时**不许替人挑**：点开详情，
+          // 把每条 Path 的冻结命令摆出来让人自己按（和内核「匹配有歧义就等」同一个道理）。
+          const only = cand.length === 1 ? cand[0] : null;
+          const rebind = Boolean(only?.requirement_id && only.requirement_id !== r.id);
+          const agree = only
+            ? `<button class="btn primary" data-approve="${r.id}" data-path="${esc(only.id)}" data-rebind="${rebind ? "true" : "false"}" title="用 ${esc(only.id)} 冻结验收命令">同意</button>`
+            : cand.length
+              ? `<button class="btn primary" data-item="${esc(key)}" title="有 ${cand.length} 条 Path 可选：点开挑一条再批准">同意…</button>`
+              : `<button class="btn primary" disabled title="没有可用的 Path：先让 Agent 建一条">同意</button>`;
+          items.push({
+            key,
+            id: r.id,
+            tone: "req",
+            kind: "需求待批",
+            // 标题里已经写了编号就别再拼一遍（「FR-001 FR-001 …」看着像页面坏了）
+            title: r.title.startsWith(r.id) ? r.title : `${r.id} ${r.title}`,
+            sub: `${(r.acceptance || []).length} 条验收 · ${cand.length} 条 Path 可选`,
+            points: (r.acceptanceHuman || r.acceptance || []).map(
+              (a, i) => `<div class="acc" title="${esc((r.acceptance || [])[i] ?? a)}">${esc(a)}</div>`,
+            ),
+            empty: "这条需求没有验收：批了也没有东西可验",
+            ops: [
+              agree,
+              `<button class="btn danger" data-abandon="${r.id}" title="不批＝作废归档，挂着的任务一起放弃（要写理由）">驳回</button>`,
+            ],
+            notes: notesOf(r.id),
+            detail: () => reqDetail(r, cand),
+          });
         }
         // 已批准需求下新增的 draft Path：这类 Path 只能单独批（不重审需求）。
         // 早先收件箱只看 draft 需求，所以它们永远不出现，人只能靠命令行发现。
@@ -877,38 +957,211 @@
             s.requirements.some((r) => r.id === x.requirement_id && ["approved", "building"].includes(r.status)),
         )) {
           const req = s.requirements.find((r) => r.id === p.requirement_id);
-          cards.push(`<div class="card req"><strong>${esc(p.id)} 待批准 · ${esc(req?.id ?? "")} ${esc(req?.title ?? "")}</strong>
-            <div class="mu">需求已批准，只批这条 Path：需求状态与验收不动</div>
-            <div class="mu">范围：${esc((p.allowedPaths || []).join("、") || "（未定义）")} · 预算 ${esc(p.budget_lines)} 行</div>
-            <div class="mu">冻结命令：${cmdsHuman(p)}</div>
-            <div class="row wrap"><button class="btn primary" data-path-approve="${esc(p.id)}">批准 ${esc(p.id)}</button></div></div>`);
+          items.push({
+            key: `path:${p.id}`,
+            id: p.id,
+            tone: "req",
+            kind: "Path 待批",
+            title: `${p.id} 待批准：这条活只许在这些路径上动手`,
+            sub: `需求已批准（${req?.id ?? "未知"}），只冻这条 Path：需求状态与验收不动`,
+            points: [
+              `<div class="acc">范围：${esc((p.allowedPaths || []).join("、") || "（未定义）")} · 预算 ${esc(p.budget_lines)} 行</div>`,
+              `<div class="acc">冻结命令：${cmdsHuman(p)}</div>`,
+            ],
+            ops: [
+              `<button class="btn primary" data-path-approve="${esc(p.id)}" title="只冻这条 Path，需求状态与验收不动">同意</button>`,
+              `<button class="btn danger" data-path-revoke="${esc(p.id)}" title="驳回＝废弃这条草稿 Path（范围/命令写歪了），要写理由">驳回</button>`,
+            ],
+            notes: notesOf(p.id),
+            detail: () => pathDetail(p, req),
+          });
         }
         for (const q of s.questions.filter((x) => x.status === "open")) {
-          cards.push(`<div class="card q"><strong>${esc(q.id)} ${esc(q.question)}</strong>
-            <div class="mu">Agent 在等回答</div>
-            <div class="row wrap"><input id="ans-${q.id}" placeholder="回答" /><button class="btn primary" data-answer="${q.id}">回答</button></div></div>`);
+          items.push({
+            key: `q:${q.id}`,
+            id: q.id,
+            tone: "q",
+            kind: "等你回答",
+            title: q.question,
+            sub: `Agent 停在这里等这句话${q.task_id ? ` · 任务 ${q.task_id}` : ""}`,
+            points: [],
+            empty: "回答会原样进它的上下文；点开就是回答框。",
+            // 回答没法「同意/驳回」：这件的动作就是把话说清楚，所以详情按钮直接叫「回答」
+            view: "回答",
+            ops: [],
+            notes: notesOf(q.id),
+            detail: () => questionDetail(q),
+          });
         }
         for (const b of (s.bugs || []).filter((x) => x.status === "new")) {
-          cards.push(`<div class="card bug"><strong>${esc(b.id)} ${esc(b.title)}</strong>
-            <div class="mu">${esc(b.severity)} · ${esc(b.symptom || "（无现象描述）")}</div>
-            <div class="row wrap"><button class="btn primary" data-decide="${b.id}" data-decision="accept">采纳</button><button class="btn danger" data-decide="${b.id}" data-decision="reject">驳回</button></div></div>`);
+          const repro = (b.repro || []).slice(0, 3);
+          items.push({
+            key: `bug:${b.id}`,
+            id: b.id,
+            tone: "bug",
+            kind: "Bug 待裁决",
+            title: b.title,
+            sub: `${b.severity ?? ""} · ${b.symptom || "（无现象描述）"}`,
+            points: repro.map((x) => `<div class="acc mono">${esc(x)}</div>`),
+            empty: "没有复现步骤：采纳之后 Agent 也得先来问你",
+            ops: [
+              `<button class="btn primary" data-decide="${b.id}" data-decision="accept" title="采纳：进修复队列">同意</button>`,
+              `<button class="btn danger" data-decide="${b.id}" data-decision="reject" title="驳回：这条不算问题">驳回</button>`,
+            ],
+            notes: notesOf(b.id),
+            detail: () => bugDetail(b),
+          });
         }
         // 挂起任务不再一股脑丢给人：只有「自主返工用完」或「授权类」才进待办。
         // 代码/证据类的失败 Agent 自己 `task rework` 就能回去重试——把它摆到收件箱，
         // 人就得为每一次测试失败点一次「打回」，那正是要消掉的噪音。
         for (const a of (s.digest?.attention || []).filter((x) => x.kind !== "question")) {
-          cards.push(`<div class="card"><strong>${esc(a.summary)} · ${a.kind === "rework-exhausted" ? "自主返工用完" : "需要你定"}</strong>
-            <div class="mu">${esc(a.reason || "")}${a.attempts?.length ? ` · 最后一次 ${esc(a.attempts.join("、"))}` : ""}${a.reworks ? ` · 已返工 ${a.reworks} 次` : ""}</div>
-            <div class="row wrap"><button class="btn" data-reopen="${esc(a.taskId)}">打回重做</button></div></div>`);
+          items.push({
+            key: `task:${a.taskId}`,
+            id: a.taskId,
+            tone: "att",
+            kind: a.kind === "rework-exhausted" ? "返工用完" : "需要你定",
+            title: a.summary,
+            sub: [a.reason, a.attempts?.length ? `最后一次 ${a.attempts.join("、")}` : "", a.reworks ? `已返工 ${a.reworks} 次` : ""]
+              .filter(Boolean)
+              .join(" · "),
+            points: [],
+            empty: "这条任务已经停下：要么打回让它带着理由重做，要么去「任务」页放行。",
+            ops: [`<button class="btn" data-reopen="${esc(a.taskId)}" title="回到待办重做（要写清为什么）">打回重做</button>`],
+            notes: notesOf(a.taskId),
+            detail: () => attentionDetail(a),
+          });
         }
         for (const m of s.memories || []) {
-          cards.push(`<div class="card mem"><strong>${esc(m.title)}</strong>
-            <div class="mu">待提炼 · ${esc(m.kind)}${m.project ? ` · 出自 ${esc(m.project)}` : ""}</div>
-            <textarea id="mem-${m.id}" rows="3" style="margin-top:8px">${esc(m.body)}</textarea>
-            <div class="row wrap"><button class="btn primary" data-mem-accept="${m.id}">收进记忆</button><button class="btn danger" data-mem-drop="${m.id}">丢弃</button></div></div>`);
+          const body = String(m.body ?? "");
+          items.push({
+            key: `mem:${m.id}`,
+            id: m.id,
+            tone: "mem",
+            kind: "记忆待提炼",
+            title: m.title,
+            sub: `${m.kind} · 出自 ${m.project || "本项目"}`,
+            points: [`<div class="acc">${esc(body.slice(0, 160))}${body.length > 160 ? "…" : ""}</div>`],
+            view: "看全文",
+            ops: [
+              `<button class="btn primary" data-mem-accept="${m.id}" title="收进记忆库：以后同类问题会命中它">收进记忆</button>`,
+              `<button class="btn danger" data-mem-drop="${m.id}" title="丢掉这条候选">驳回</button>`,
+            ],
+            notes: notesOf(m.id),
+            detail: () => memoryDetail(m),
+          });
         }
-        $("inbox").innerHTML = cards.join("") || `<div class="empty">没有待处理项，交给 Agent 继续跑就行。</div>`;
-        $("n-inbox").textContent = String(cards.length);
+        return items;
+      }
+      /** 一行的画法：类型 / 事项 + 最近一条备注 / 要点 / 动作（详情、备注永远在最右） */
+      function inboxRow(it) {
+        const note = (it.notes ?? [])[0];
+        const points = (it.points ?? []).filter(Boolean);
+        return `<tr>
+          <td><span class="kindtag ${esc(it.tone)}">${esc(it.kind)}</span></td>
+          <td><div class="subject">${esc(it.title)}</div>${it.sub ? `<div class="mu">${esc(it.sub)}</div>` : ""}${
+            note ? `<div class="note-line">备注：${esc(note.text)}</div>` : ""
+          }</td>
+          <td>${points.length ? points.join("") : `<div class="mu">${esc(it.empty ?? "—")}</div>`}</td>
+          <td><div class="ops">${(it.ops ?? []).join("")}
+            <button class="btn" data-item="${esc(it.key)}" title="看完整信息，也能在弹窗里直接定">${esc(it.view ?? "查看详情")}</button>
+            <button class="btn" data-note="${esc(it.id)}" title="写一句话留给后面看（不参与门禁，不改这条事项的状态）">备注</button>
+          </div></td></tr>`;
+      }
+      /** 详情之一：需求待批。每条可选 Path 一个按钮——冻结命令和「会重新绑定」都摆在按钮旁边 */
+      function reqDetail(r, cand) {
+        const opts = cand
+          .map((p) => {
+            const rebind = Boolean(p.requirement_id && p.requirement_id !== r.id);
+            const label = rebind ? `复用 ${p.id} 并批准` : `批准 + ${p.id}`;
+            const boundReq = rebind ? lastState?.requirements?.find((x) => x.id === p.requirement_id) : null;
+            const binding = rebind
+              ? `<div class="mu" style="color:var(--warn)">当前关联：${esc(p.requirement_id)}${boundReq ? ` · ${esc(boundReq.title)}` : ""}。批准后将重新绑定到 ${esc(r.id)}。</div>`
+              : "";
+            return `<div class="opt">
+              <button class="btn primary" data-approve="${r.id}" data-path="${esc(p.id)}" data-rebind="${rebind ? "true" : "false"}">${label}</button>
+              <div class="mu">范围：${esc((p.allowedPaths || []).join("、") || "（未定义）")} · 预算 ${esc(p.budget_lines)} 行</div>
+              <div class="mu">冻结命令：${cmdsHuman(p)}</div>${binding}</div>`;
+          })
+          .join("");
+        const accs = (r.acceptanceHuman || r.acceptance || [])
+          .map((a, i) => `<div class="acc" title="${esc((r.acceptance || [])[i] ?? a)}">${esc(a)}</div>`)
+          .join("");
+        return `<div class="mu">${esc(r.id)} · ${esc(STATUS_TEXT[r.status] ?? r.status)} · ${(r.acceptance || []).length} 条验收</div>
+          <div class="h">批了之后按这些核</div>
+          <div class="accs">${accs || `<div class="mu">（没有验收：批了也没有东西可验）</div>`}</div>
+          <div class="h">挑一条 Path 冻结（${cand.length} 条可选）</div>
+          <div class="opts">${opts || `<div class="mu">没有可用的 Path：先让 Agent 建一条，或去「需求」页看这条需求名下的 Path。</div>`}</div>`;
+      }
+      /** 详情之二：只批一条 Path（需求已批准的情形） */
+      function pathDetail(p, req) {
+        return `<div class="mu">${esc(p.id)} · 待批准 · 需求 ${esc(p.requirement_id ?? "（未绑定）")}${req ? ` ${esc(req.title)}` : ""}</div>
+          <table><tr><th style="width:96px">范围</th><td>${(p.allowedPaths || []).map((x) => `<span class="mono">${esc(x)}</span>`).join("<br>") || "—"}</td></tr>
+          <tr><th>预算</th><td>${esc(p.budget_lines)} 行</td></tr>
+          <tr><th>冻结命令</th><td>${cmdsHuman(p)}</td></tr></table>
+          <div class="h">批准这条 Path</div>
+          <div class="mu">只冻这一条：需求的状态与验收都不动。</div>
+          <div class="row wrap" style="margin-top:8px"><button class="btn primary" data-path-approve="${esc(p.id)}">同意（批准 ${esc(p.id)}）</button><button class="btn danger" data-path-revoke="${esc(p.id)}">驳回（废弃这条 Path）</button></div>`;
+      }
+      /** 详情之三：Agent 的提问——弹窗里直接就是回答框 */
+      function questionDetail(q) {
+        return `<div class="mu">${esc(q.id)} · Agent 在等这句话${q.task_id ? ` · 任务 ${esc(q.task_id)}` : ""}${q.created_at ? ` · 问于 ${esc(q.created_at)}` : ""}</div>
+          <p style="margin:8px 0 10px;font-size:14px;line-height:1.6">${esc(q.question)}</p>
+          <textarea id="item-answer" rows="3" placeholder="你的回答（Agent 会原样看到）"></textarea>
+          <div class="row wrap" style="margin-top:8px"><button class="btn primary" data-answer="${esc(q.id)}" data-answer-from="item-answer">提交回答</button></div>`;
+      }
+      /** 详情之四：待裁决的 Bug */
+      function bugDetail(b) {
+        const rows = [
+          ["严重度", esc(b.severity ?? "—")],
+          ["现象", esc(b.symptom || "（无）")],
+          ["期望", esc(b.expected || "（无）")],
+          ["复现", (b.repro || []).map((x) => `<span class="mono">${esc(x)}</span>`).join("<br>") || "—"],
+        ];
+        return `<div class="mu">${esc(b.id)} · 待裁决${b.task_id ? ` · 报自任务 ${esc(b.task_id)}` : ""}</div>
+          <table>${rows.map(([k, v]) => `<tr><th style="width:96px">${k}</th><td>${v}</td></tr>`).join("")}</table>
+          <div class="row wrap" style="margin-top:10px">
+            <button class="btn primary" data-decide="${esc(b.id)}" data-decision="accept">同意（采纳，进修复队列）</button>
+            <button class="btn danger" data-decide="${esc(b.id)}" data-decision="reject">驳回</button></div>`;
+      }
+      /** 详情之五：挂起等定的任务 */
+      function attentionDetail(a) {
+        return `<div class="mu">${esc(a.taskId)} · ${a.kind === "rework-exhausted" ? "自主返工用完" : "需要你定"}</div>
+          <p style="margin:8px 0;font-size:14px;line-height:1.6">${esc(a.summary)}</p>
+          <div class="mu">${esc(a.reason || "")}${a.attempts?.length ? ` · 最后一次 ${esc(a.attempts.join("、"))}` : ""}${a.reworks ? ` · 已返工 ${a.reworks} 次` : ""}</div>
+          <div class="row wrap" style="margin-top:10px"><button class="btn" data-reopen="${esc(a.taskId)}">打回重做</button></div>`;
+      }
+      /** 详情之六：待提炼的记忆（正文可改，收进来之前能润色） */
+      function memoryDetail(m) {
+        return `<div class="mu">待提炼 · ${esc(m.kind)}${m.project ? ` · 出自 ${esc(m.project)}` : ""}</div>
+          <textarea id="item-mem" rows="6" style="margin-top:8px">${esc(m.body)}</textarea>
+          <div class="mu">改写成「以后还会用到」的样子再收：去掉这次的需求编号，留下做法与理由。</div>
+          <div class="row wrap" style="margin-top:8px">
+            <button class="btn primary" data-mem-accept="${esc(m.id)}">收进记忆</button>
+            <button class="btn danger" data-mem-drop="${esc(m.id)}">驳回（丢弃）</button></div>`;
+      }
+      /** 备注区：历史 + 一个输入框。备注只进事件流，不改这条事项的任何字段 */
+      function notesBlock(it) {
+        const list = (it.notes ?? [])
+          .map((n) => `<div class="note-line">${esc(n.text)}<span class="mu"> · ${esc(n.at ?? "")}</span></div>`)
+          .join("");
+        return `<div class="h">备注 ${(it.notes ?? []).length} 条</div>
+          ${list || `<div class="mu">还没有备注。</div>`}
+          <textarea id="item-note" rows="2" style="margin-top:8px" placeholder="写一句话留给后面的人看（不参与门禁）"></textarea>
+          <div class="row wrap" style="margin-top:6px"><button class="btn" data-save-note="${esc(it.id)}">保存备注</button></div>`;
+      }
+      /**
+       * 打开一件事的详情弹窗。
+       * 弹窗里带着能定的按钮（同一个 data-* 动作），所以「看」和「定」在同一个窗口里完成，
+       * 人不用记住编号再回到表格里找那一行。
+       */
+      function openItem(key) {
+        const it = inboxItems(lastState).find((x) => x.key === key);
+        if (!it) return;
+        $("item-detail-title").textContent = String(it.title).startsWith(String(it.id)) ? it.title : `${it.id} · ${it.title}`;
+        $("item-detail-body").innerHTML = `${it.detail?.() ?? ""}${notesBlock(it)}`;
+        const dlg = $("item-detail");
+        if (!dlg.open) dlg.showModal();
       }
       /**
        * 交付记录：任务做完了到底交付了什么、凭什么说它过了。
@@ -1264,6 +1517,28 @@
         if (!b) return;
         if (b.id === "refresh") return tick(true);
         if (b.id === "task-detail-close") return $("task-detail").close();
+        if (b.id === "item-detail-close") return $("item-detail").close();
+        // 收件箱的「查看详情」：一件事的全貌 + 在这里就能定的按钮
+        if (b.dataset.item) return openItem(b.dataset.item);
+        // 备注：人的一句话。走表单（可校验），落进事件流，不改这条事项的任何字段
+        if (b.dataset.note) {
+          const target = b.dataset.note;
+          const r = await openSheet({
+            title: `给 ${target} 写备注`,
+            desc: "备注是留给你和后面的人看的话：为什么这么定、谁提过、下次注意什么。它不参与任何门禁，也不会改这条事项的状态。",
+            okText: "记下",
+            fields: [
+              { name: "text", label: "备注", type: "textarea", rows: 3, minLength: 2, placeholder: "例如：客户确认过这个范围，别再扩了" },
+            ],
+          });
+          if (!r.ok) return;
+          return owner("note", { target, text: r.values.text });
+        }
+        if (b.dataset.saveNote) {
+          const text = String($("item-note")?.value ?? "").trim();
+          if (text.length < 2) return show({ ok: false, message: "备注不能为空（至少 2 个字）" }, "note");
+          return owner("note", { target: b.dataset.saveNote, text });
+        }
         if (b.dataset.detail) {
           const t = (lastState?.tasks ?? []).find((x) => x.id === b.dataset.detail);
           if (t) openDetail(t);
@@ -1338,6 +1613,22 @@
           return owner("intake", payload);
         }
         if (b.dataset.pathApprove) return owner("path.approve", { pathId: b.dataset.pathApprove });
+        // 驳回草稿 Path：废弃这条 Path 本身（需求不动，和「驳回需求」是两件事）。
+        // 理由至少 12 字——和内核同一道门，别在界面上放宽。
+        if (b.dataset.pathRevoke) {
+          const pathId = b.dataset.pathRevoke;
+          const r = await openSheet({
+            title: `驳回 ${pathId}`,
+            desc: "这条 Path 会被废弃归档，需求本身不受影响。理由至少 12 个字：写清范围或验收命令哪里写歪了，它会进审计。",
+            okText: "驳回",
+            danger: true,
+            fields: [
+              { name: "reason", label: "为什么要驳回", type: "textarea", rows: 3, minLength: 12, placeholder: "例如：文件范围写到别的模块了，重建一条只碰 src 的" },
+            ],
+          });
+          if (!r.ok) return;
+          return owner("path.revoke", { pathId, reason: r.values.reason });
+        }
         if (b.dataset.approve) {
           if (b.dataset.rebind === "true") {
             const pathId = b.dataset.path;
@@ -1363,7 +1654,11 @@
           if (!r.ok) return;
           return owner("abandon", { requirementId: b.dataset.abandon, reason: r.values.reason });
         }
-        if (b.dataset.answer) return owner("answer", { questionId: b.dataset.answer, answer: ($(`ans-${b.dataset.answer}`) || {}).value });
+        // 回答框可能在列表里（ans-<id>），也可能在详情弹窗里（data-answer-from 指定）
+        if (b.dataset.answer) {
+          const box = $(b.dataset.answerFrom || `ans-${b.dataset.answer}`);
+          return owner("answer", { questionId: b.dataset.answer, answer: (box || {}).value });
+        }
         if (b.dataset.decide) return owner("decide", { bugId: b.dataset.decide, decision: b.dataset.decision });
         if (b.dataset.handoff) {
           const res = await owner("handoff", { taskId: b.dataset.handoff });
@@ -1468,7 +1763,7 @@
         }
         if (b.dataset.memAccept) {
           const id = b.dataset.memAccept;
-          const box = $(`mem-${id}`) || $(`mem2-${id}`);
+          const box = $(`mem-${id}`) || $(`mem2-${id}`) || $("item-mem");
           return owner("memory.edit", { id, body: box ? box.value : undefined });
         }
         if (b.dataset.memDrop) return owner("memory.drop", { id: b.dataset.memDrop });
