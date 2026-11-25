@@ -17,6 +17,10 @@ export function git(root, args, { input } = {}) {
       input,
       encoding: "utf8",
       stdio: ["pipe", "pipe", "pipe"],
+      // 父进程没有控制台时（serve daemon、被客户端拉起的 MCP），不隐藏就会给每次 git 新建
+      // 一个可见的控制台窗口 —— 屏幕上那个黑框。CREATE_NO_WINDOW 只影响窗口，不影响管道、
+      // 退出码和信号。
+      windowsHide: true,
       maxBuffer: 32 * 1024 * 1024,
     });
   } catch (error) {

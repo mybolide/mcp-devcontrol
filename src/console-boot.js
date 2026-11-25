@@ -87,6 +87,9 @@ async function spawnConsole(root, port, waitMs) {
       cwd: root,
       detached: true,
       stdio: ["ignore", out, out],
+      // detached 已经等于 DETACHED_PROCESS（daemon 本身不会有窗口），这一行是保险丝：
+      // 万一以后去掉 detached，也别让 daemon 自己弹出一个控制台窗口
+      windowsHide: true,
       env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_CONSOLE: "0", DEVCONTROL_PARENT_PID: String(process.pid), DEVCONTROL_PARENT_GRACE_MS: "10000" },
     });
     child.unref();

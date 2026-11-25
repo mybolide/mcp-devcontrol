@@ -64,6 +64,8 @@ export function execCommand(cwd, command, { timeout = TIMEOUT_MS, env = {}, sign
       cwd,
       env: buildEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
+      // 同上：验收命令也可能由没有控制台的父进程拉起，别让它在屏幕上闪
+      windowsHide: true,
       detached: process.platform !== "win32",
     });
     let stdout = "";
