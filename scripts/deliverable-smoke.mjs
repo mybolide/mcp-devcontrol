@@ -33,7 +33,7 @@ const fail = (m) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { cwd: root, env, encoding: "utf8", ...opts });
+  const r = spawnSync(cmd, args, { windowsHide: true, cwd: root, env, encoding: "utf8", ...opts });
   if (r.status !== 0) fail(`${cmd} ${args.join(" ")} 失败\n${r.stdout ?? ""}${r.stderr ?? ""}`);
   return (r.stdout ?? "").trim();
 }
@@ -95,7 +95,7 @@ async function main() {
   for (const line of dc("init", "--no-mcp").split("\n")) say(`   ${line}`);
 
   say("\n③ 起 Owner 控制台");
-  consoleProc = spawn(process.execPath, [BIN, "serve", "--port", String(PORT)], { cwd: root, env, stdio: "ignore" });
+  consoleProc = spawn(process.execPath, [BIN, "serve", "--port", String(PORT)], { windowsHide: true, cwd: root, env, stdio: "ignore" });
   let up = false;
   for (let i = 0; i < 60 && !up; i += 1) {
     await sleep(150);

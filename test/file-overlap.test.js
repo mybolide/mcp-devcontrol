@@ -19,6 +19,7 @@ import { commitFiles } from "../src/git.js";
 
 const cli = (root, actor, ...args) =>
   spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: actor },
@@ -63,6 +64,7 @@ test("两个人改同一个文件：第二个提交时拦住，并说清和谁�
   // agent-2 也改同一个文件再提交
   touch(root, "test/supplier.test.mjs", "export const t2 = 2;\n");
   const r = spawnSync(process.execPath, [BIN, "commit", "-m", "feat: 我也改了"], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "agent-2" },

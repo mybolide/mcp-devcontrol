@@ -13,6 +13,7 @@ import { makeRepo, BIN } from "./helpers.js";
 
 const run = (root, ...args) =>
   spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "t" },
@@ -46,7 +47,7 @@ test("init 的 .gitignore 认得 console.json，不然每个项目都带一个�
   const root = makeRepo();
   run(root, "init", "--no-mcp");
   fs.writeFileSync(path.join(root, ".devcontrol", "console.json"), "{}");
-  const r = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
+  const r = spawnSync("git", ["status", "--porcelain"], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.doesNotMatch(r.stdout, /console\.json/, "它还露在 git status 里");
 });
 
@@ -65,6 +66,7 @@ test("serve 抢不到端口：返回非 0，不假装成功", async () => {
   await new Promise((res) => squatter.listen(PORT, "127.0.0.1", res));
 
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(PORT)], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_OWNER_TOKEN: "" },
     stdio: ["ignore", "pipe", "pipe"],
@@ -89,6 +91,7 @@ test("控制台起来之后，status 的 console 字段不再为 null", async ()
   run(root, "init", "--no-mcp");
 
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(PORT + 1)], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_OWNER_TOKEN: "" },
     stdio: ["ignore", "pipe", "pipe"],

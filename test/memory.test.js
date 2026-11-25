@@ -13,7 +13,7 @@ import { commitFiles } from "../src/git.js";
 import { prove, closeProven } from "./helpers.js";
 import { memoryConfig, openMemory, promoteMemory, recallMemories, rememberAndIndex, searchMemories } from "../src/memory.js";
 
-const sh = (cwd, ...args) => execFileSync(args[0], args.slice(1), { cwd, encoding: "utf8" });
+const sh = (cwd, ...args) => execFileSync(args[0], args.slice(1), { windowsHide: true, cwd, encoding: "utf8" });
 
 /** 测试仓库：只有 src/ok 存在时 npm test 才通过 */
 function makeRepo() {

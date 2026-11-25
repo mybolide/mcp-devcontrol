@@ -8,7 +8,7 @@ import { makeRepo, BIN, sh } from "./helpers.js";
 
 const runInit = (root, args = []) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [BIN, "init", ...args], { cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root } });
+    const child = spawn(process.execPath, [BIN, "init", ...args], { windowsHide: true, cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root } });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));

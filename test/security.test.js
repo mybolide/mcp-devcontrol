@@ -42,6 +42,7 @@ async function startConsole(root) {
 
 function spawnConsole(root, port) {
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(port)], {
+    windowsHide: true,
     env: { ...process.env, DEVCONTROL_ROOT: root },
     stdio: ["ignore", "pipe", "pipe"],
   });

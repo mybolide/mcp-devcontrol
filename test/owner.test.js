@@ -29,6 +29,7 @@ import { memoryConfig, openMemory, remember } from "../src/memory.js";
 
 function startMcp(root, extraEnv = {}) {
   const child = spawn(process.execPath, [BIN, "mcp"], {
+    windowsHide: true,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_CONSOLE: "0", ...extraEnv },
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -116,6 +117,7 @@ function freePorts(count) {
 
 function spawnConsole(root, port, extraEnv = {}, extraArgs = []) {
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(port), ...extraArgs], {
+    windowsHide: true,
     env: { ...process.env, DEVCONTROL_ROOT: root, ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -158,6 +160,7 @@ async function startConsole(root, port, extraEnv = {}, extraArgs = []) {
 function runCli(root, args, env = {}) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [BIN, ...args], {
+      windowsHide: true,
       cwd: root,
       env: { ...process.env, DEVCONTROL_ROOT: root, ...env },
     });
@@ -414,7 +417,7 @@ test("CLI 全链路：init → claim → commit → close → status", async () 
   const root = makeRepo();
   const run = (args) =>
     new Promise((resolve) => {
-      const child = spawn(process.execPath, [BIN, ...args], { cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root } });
+      const child = spawn(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root } });
       let out = "";
       child.stdout.on("data", (d) => (out += d));
       child.stderr.on("data", (d) => (out += d));
@@ -487,6 +490,7 @@ test("MCP 客户端提前断开不崩（EPIPE 容错）", async () => {
   const root = makeRepo();
   initFlow(root);
   const child = spawn(process.execPath, [BIN, "mcp"], {
+    windowsHide: true,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_CONSOLE: "0" },
   });
   let stderr = "";

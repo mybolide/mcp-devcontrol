@@ -11,7 +11,7 @@ import { createRelease, planRelease } from "../src/release.js";
 
 const run = (cwd, args) => {
   try {
-    const stdout = execFileSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const stdout = execFileSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return { code: 0, stdout, stderr: "" };
   } catch (e) {
     return { code: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" };

@@ -13,7 +13,7 @@ import { VERSION } from "../src/protocol.js";
 import { WRAPPER_DIR, WRAPPER_FILES, writeWrappers } from "../src/wrapper.js";
 
 const init = (root) => {
-  execFileSync(process.execPath, [BIN, "init", "--no-mcp"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync(process.execPath, [BIN, "init", "--no-mcp"], { windowsHide: true, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 };
 
 const wrapperPath = (root, name) => path.join(root, WRAPPER_DIR, name);
@@ -71,8 +71,8 @@ test("壳敲下去真的通：status 打到内核并返回 JSON", () => {
   const opts = { cwd: root, encoding: "utf8", env: { ...process.env, DEVCONTROL_LOCAL_ENTRY: BIN } };
   const stdout =
     process.platform === "win32"
-      ? execFileSync("cmd", ["/c", `${abs}.cmd`, "status"], opts)
-      : execFileSync(abs, ["status"], opts);
+      ? execFileSync("cmd", ["/c", `${abs}.cmd`, "status"], { windowsHide: true, ...opts })
+      : execFileSync(abs, ["status"], { windowsHide: true, ...opts });
   const out = JSON.parse(stdout);
   assert.equal(typeof out.phase, "string", `壳没打到内核：${stdout.slice(0, 200)}`);
   assert.ok(Array.isArray(out.actions), "status 该返回可用动作");
@@ -81,7 +81,7 @@ test("壳敲下去真的通：status 打到内核并返回 JSON", () => {
 test("壳跟着 init 一起提交：装完 git status 必须是干净的", () => {
   const root = makeRepo();
   init(root);
-  const status = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
+  const status = execFileSync("git", ["status", "--porcelain"], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.equal(
     status.trim(),
     "",

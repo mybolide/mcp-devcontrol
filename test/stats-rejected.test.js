@@ -15,6 +15,7 @@ import { makeRepo, initFlow, newTask, BIN } from "./helpers.js";
 
 const cli = (root, actor, ...args) =>
   spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: actor },
@@ -79,6 +80,7 @@ test("还没有项目库时，失败也不会凭空造一个 state.db", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "noinit-"));
   // commit 缺 -m 会在 openDb 之前就失败——刚好用来验「记账不产生副作用」
   const r = spawnSync(process.execPath, [BIN, "commit"], {
+    windowsHide: true,
     cwd: dir,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: dir },

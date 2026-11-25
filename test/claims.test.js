@@ -98,7 +98,7 @@ test("承诺③：发布说留了回滚点，就真的能 checkout 回来", asyn
   assert.match(shipped.git_tag, /^release\//, "要打一个能认出来的 tag");
   // 真的能在那个点检出：这是"回滚点"唯一的检验方式
   const { spawnSync } = await import("node:child_process");
-  const show = spawnSync("git", ["rev-parse", `${shipped.git_tag}^{commit}`], { cwd: root, encoding: "utf8" });
+  const show = spawnSync("git", ["rev-parse", `${shipped.git_tag}^{commit}`], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.equal(show.status, 0, `tag 不存在：${shipped.git_tag}`);
   assert.match(show.stdout.trim(), new RegExp(`^${shipped.git_sha}`), "tag 指向的必须正是记录下来的那个提交");
 });

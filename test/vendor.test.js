@@ -10,7 +10,7 @@ import { reqIntake, reqApprove } from "../src/store.js";
 import { taskClaim, taskClose, taskCreate } from "../src/gates.js";
 import { isVendorDir, isVendorPath } from "../src/vendor.js";
 
-const sh = (cwd, ...args) => spawnSync(args[0], args.slice(1), { cwd, encoding: "utf8" }).stdout?.trim() ?? "";
+const sh = (cwd, ...args) => spawnSync(args[0], args.slice(1), { windowsHide: true, cwd, encoding: "utf8" }).stdout?.trim() ?? "";
 const write = (root, rel, body) => {
   const abs = path.join(root, rel);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -50,6 +50,7 @@ function dropVendorIgnores(root) {
 
 const dc = (root, ...args) => {
   const r = spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "a1", DEVCONTROL_MEMORY: "off" },
     encoding: "utf8",

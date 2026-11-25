@@ -81,7 +81,7 @@ test("doctor：向量服务连不上只报 note（info），不是 warn", () => 
   assert.equal(items.some((i) => i.code === "MEMORY_INDEX_FAILED"), false, "别把同一件事同时说成真失败");
 
   // CLI 上的标签也要一致：note，而不是 warn
-  const out = execFileSync(process.execPath, [BIN, "doctor"], { cwd: root, encoding: "utf8" });
+  const out = execFileSync(process.execPath, [BIN, "doctor"], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.match(out, /note\s+MEMORY_INDEX_OFFLINE/, "doctor 输出应标成 note");
 });
 

@@ -20,6 +20,7 @@ import { BIN, makeRepo, initFlow, newTask, closeProven } from "./helpers.js";
 function run(root, args) {
   try {
     const stdout = execFileSync(process.execPath, [BIN, ...args], {
+      windowsHide: true,
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

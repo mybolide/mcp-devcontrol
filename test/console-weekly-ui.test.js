@@ -15,6 +15,7 @@ const PORT = 41000 + Math.floor(Math.random() * 8000);
 
 function startConsole(root, port = PORT) {
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(port), "--host", "127.0.0.1"], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_OWNER_TOKEN: "" },
     stdio: ["ignore", "pipe", "pipe"],

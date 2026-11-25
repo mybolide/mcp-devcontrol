@@ -21,6 +21,7 @@ const PORT_BASE = 24000 + Math.floor(Math.random() * 8000);
 /** 起一个控制台 */
 function startConsole(root, { host = "127.0.0.1", port = PORT_BASE, env = {} } = {}) {
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(port), "--host", host], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_OWNER_TOKEN: "", ...env },
     stdio: ["ignore", "pipe", "pipe"],

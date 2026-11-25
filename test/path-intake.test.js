@@ -102,7 +102,7 @@ test("CLI path create produces a draft and prints the Owner approval command", (
       "--budget", "600",
       "--test", "node --test docs/spikes/plugin-contract.test.mjs",
       "--test", "git diff --check",
-    ], { cwd: f.root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: f.root } });
+    ], { windowsHide: true, cwd: f.root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: f.root } });
     assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
     assert.match(run.stdout, /P-002/);
     assert.match(run.stdout, /尚未批准/);

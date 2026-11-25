@@ -10,7 +10,7 @@ test("scoped Git commits include deletion of a tracked file after moving reports
   // The smoke repo is disposable test data; keep it in the OS temp directory
   // instead of deriving a project root from the test file's nesting depth.
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "devcontrol-git-deletion-"));
-  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { windowsHide: true, encoding: "utf8" }).trim();
   try {
     git("init", "-q");
     fs.writeFileSync(path.join(repo, "old-report.md"), "original\n");

@@ -33,7 +33,7 @@ const bad = (msg) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function dc(args) {
-  const r = spawnSync(process.execPath, [BIN, ...args], { cwd: root, env, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, env, encoding: "utf8" });
   return { code: r.status, out: (r.stdout ?? "").trim(), err: (r.stderr ?? "").trim() };
 }
 function must(args) {
@@ -49,7 +49,7 @@ function raceClaim(taskId, actors) {
     actors.map(
       (actor) =>
         new Promise((resolve) => {
-          const child = spawn(process.execPath, [BIN, "task", "claim", taskId, "--actor", actor], { cwd: root, env });
+          const child = spawn(process.execPath, [BIN, "task", "claim", taskId, "--actor", actor], { windowsHide: true, cwd: root, env });
           let out = "";
           let err = "";
           child.stdout.on("data", (d) => (out += d));
@@ -85,18 +85,18 @@ async function main() {
   say(`工作目录：${root}`);
 
   say("\n① 准备仓库并 init");
-  spawnSync("git", ["init", "-q", "."], { cwd: root });
-  spawnSync("git", ["config", "user.email", "race@local"], { cwd: root });
-  spawnSync("git", ["config", "user.name", "race"], { cwd: root });
+  spawnSync("git", ["init", "-q", "."], { windowsHide: true, cwd: root });
+  spawnSync("git", ["config", "user.email", "race@local"], { windowsHide: true, cwd: root });
+  spawnSync("git", ["config", "user.name", "race"], { windowsHide: true, cwd: root });
   fs.mkdirSync(path.join(root, "src"));
   fs.writeFileSync(path.join(root, "package.json"), '{\n  "name": "race",\n  "version": "1.0.0",\n  "scripts": { "test": "node -e \\"process.exit(0)\\"" }\n}\n');
   for (const f of ["a", "c", "d"]) fs.writeFileSync(path.join(root, `src/${f}.js`), `export const ${f} = 1;\n`);
-  spawnSync("git", ["add", "-A"], { cwd: root });
-  spawnSync("git", ["commit", "-qm", "init"], { cwd: root });
+  spawnSync("git", ["add", "-A"], { windowsHide: true, cwd: root });
+  spawnSync("git", ["commit", "-qm", "init"], { windowsHide: true, cwd: root });
   must(["init", "--no-mcp"]);
 
   say("\n② 起控制台并批准需求");
-  consoleProc = spawn(process.execPath, [BIN, "serve", "--port", String(PORT)], { cwd: root, env, stdio: "ignore" });
+  consoleProc = spawn(process.execPath, [BIN, "serve", "--port", String(PORT)], { windowsHide: true, cwd: root, env, stdio: "ignore" });
   for (let i = 0; i < 60; i += 1) {
     await sleep(150);
     try {

@@ -21,7 +21,7 @@ function makePlainDir() {
 
 const run = (root, args) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [BIN, ...args], { cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_MEMORY: "off" } });
+    const child = spawn(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_MEMORY: "off" } });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));

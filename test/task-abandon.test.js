@@ -78,7 +78,7 @@ test("CLI：不给编号时，列出还没做完的任务，并给一条照抄�
   const { db, reqId } = initFlow(root);
   const t = addTask(db, root, reqId, "脏任务", ["src"]);
 
-  const out = spawnSync(process.execPath, [BIN, "task", "abandon"], { cwd: root, encoding: "utf8" });
+  const out = spawnSync(process.execPath, [BIN, "task", "abandon"], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.equal(out.status, 2);
   assert.match(out.stderr, new RegExp(t.id), "要把能作废的任务摆出来");
   const line = out.stderr.split("\n").find((l) => l.includes("照抄这条："));
@@ -87,7 +87,7 @@ test("CLI：不给编号时，列出还没做完的任务，并给一条照抄�
   const cmd = line.split("照抄这条：")[1].trim();
   const [bin, ...args] = cmd.split(/\s+/);
   assert.equal(bin, "devcontrol");
-  const ran = spawnSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8" });
+  const ran = spawnSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.equal(ran.status, 0, `提示里的命令跑不通：${cmd}\n${ran.stderr}`);
   assert.equal(db.prepare("SELECT status FROM tasks WHERE id=?").get(t.id).status, "abandoned", "照抄的命令要真的能作废");
 });

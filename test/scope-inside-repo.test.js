@@ -14,6 +14,7 @@ import { assertScopeInsideRepo } from "../src/scope.js";
 const run = (cwd, args) => {
   try {
     const stdout = execFileSync(process.execPath, [BIN, ...args], {
+      windowsHide: true,
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

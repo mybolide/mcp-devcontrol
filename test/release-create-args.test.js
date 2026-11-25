@@ -13,6 +13,7 @@ import { BIN, makeRepo } from "./helpers.js";
 // 于是「成功但提醒了一句」这类断言会假通过（T-128 的测试就先踩了这个坑）。
 const run = (cwd, args) => {
   const r = spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],

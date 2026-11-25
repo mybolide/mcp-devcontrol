@@ -15,7 +15,7 @@ import { INIT_MARKER, initializeProject, isInitialized } from "../src/init.js";
 import { openDb } from "../src/db.js";
 
 const run = (cwd, args) => {
-  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: cwd } });
+  const r = spawnSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: cwd } });
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 };
 
@@ -27,7 +27,7 @@ function bootMcp(root, ms = 5000) {
     runMcp();
     setTimeout(() => process.exit(0), ${ms - 1500});
   `;
-  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, encoding: "utf8", timeout: ms + 5000 });
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { windowsHide: true, cwd: root, encoding: "utf8", timeout: ms + 5000 });
   return { stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
@@ -85,19 +85,19 @@ test("MCP 连上未初始化的 git 仓库：自动初始化，并在 stderr 说
 test("MCP 连上已初始化的项目：不重复初始化，也不多提交", () => {
   const root = makeRepo();
   initializeProject(root, { noMcp: true });
-  const commitsBefore = spawnSync("git", ["rev-list", "--count", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const commitsBefore = spawnSync("git", ["rev-list", "--count", "HEAD"], { windowsHide: true, cwd: root, encoding: "utf8" }).stdout.trim();
 
   const out = bootMcp(root);
   assert.doesNotMatch(out.stderr, /还没初始化/, `已初始化就不该再报：${out.stderr}`);
 
-  const commitsAfter = spawnSync("git", ["rev-list", "--count", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const commitsAfter = spawnSync("git", ["rev-list", "--count", "HEAD"], { windowsHide: true, cwd: root, encoding: "utf8" }).stdout.trim();
   assert.equal(commitsAfter, commitsBefore, "第二次连上不许再提交");
 });
 
 test("自动初始化会提交自己的产物（否则第一次 close 会被 E_DIRTY_SCOPE 拦）", () => {
   const root = makeRepo();
   initializeProject(root, { noMcp: true });
-  const dirty = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout.trim();
+  const dirty = spawnSync("git", ["status", "--porcelain"], { windowsHide: true, cwd: root, encoding: "utf8" }).stdout.trim();
   assert.equal(dirty, "", `init 的产物要自己提交掉，现在脏着：${dirty}`);
 });
 
@@ -174,6 +174,7 @@ test("真实入口 `devcontrol mcp`：未初始化也能进，不被 NEEDS_DB �
   const root = makeRepo();
   // spawnSync 不给 input → stdin 立刻 EOF → MCP 服务起一下就退出，够跑到初始化
   const r = spawnSync(process.execPath, [BIN, "mcp"], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root },

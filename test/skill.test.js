@@ -7,7 +7,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { makeRepo, BIN } from "./helpers.js";
 import { SKILL_REL, CURSOR_RULE_REL } from "../src/skill.js";
 
-const init = (root, args = ["init", "--no-mcp"]) => execFileSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8" });
+const init = (root, args = ["init", "--no-mcp"]) => execFileSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, encoding: "utf8" });
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
 test("init 装好规范 Skill 与各客户端指针", () => {
@@ -52,7 +52,7 @@ test("init 把自己写的 Agent 文件提交进仓库（第一次 close 不会�
   fs.mkdirSync(path.join(root, ".cursor"), { recursive: true });
   fs.mkdirSync(path.join(root, ".claude"), { recursive: true });
   init(root);
-  const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" });
+  const tracked = execFileSync("git", ["ls-files"], { windowsHide: true, cwd: root, encoding: "utf8" });
   for (const f of [SKILL_REL, CURSOR_RULE_REL, "AGENTS.md", "CLAUDE.md"]) {
     assert.ok(tracked.includes(f), `${f} 应该已被提交`);
   }
@@ -71,6 +71,7 @@ test("控制台启动时自动补齐 Agent 说明（老项目也跟上）", asyn
   fs.rmSync(path.join(root, "CLAUDE.md"), { force: true });
   const port = 28000 + Math.floor(Math.random() * 2000);
   const child = spawn(process.execPath, [BIN, "serve", "--port", String(port)], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root },
     stdio: "ignore",
@@ -102,6 +103,7 @@ test("MCP 每次连上都把 Agent 说明对齐（升级后自愈）", () => {
   fs.rmSync(path.join(root, "CLAUDE.md"), { force: true });
   // 起一次 MCP（stdin 立刻 EOF），它会按当前代码把说明文件对齐
   execFileSync(process.execPath, [BIN, "mcp"], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_CONSOLE: "0", DEVCONTROL_MEMORY: "off" },
     input: "",

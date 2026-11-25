@@ -11,7 +11,7 @@ import { assertionCommand } from "../src/testcmd.js";
 export const BIN = path.join(import.meta.dirname, "..", "bin", "devcontrol.js");
 
 export function sh(cwd, ...args) {
-  return execFileSync(args[0], args.slice(1), { cwd, encoding: "utf8" });
+  return execFileSync(args[0], args.slice(1), { windowsHide: true, cwd, encoding: "utf8" });
 }
 
 export function makeRepo({ failTest = false } = {}) {

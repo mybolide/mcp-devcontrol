@@ -162,5 +162,5 @@ test("收口后补托管文件并提交，且那个提交不毒害另一个在�
 
 /** 在仓库里跑 git，返回 stdout */
 function spawnSyncG(root, args) {
-  return spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout ?? "";
+  return spawnSync("git", args, { windowsHide: true, cwd: root, encoding: "utf8" }).stdout ?? "";
 }

@@ -20,7 +20,7 @@ import { commitFiles } from "../src/git.js";
 
 function cli(root, ...args) {
   try {
-    return { code: 0, stdout: execFileSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "agent" } }) };
+    return { code: 0, stdout: execFileSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "agent" } }) };
   } catch (error) {
     return { code: error.status ?? 1, stdout: String(error.stdout ?? "") };
   }

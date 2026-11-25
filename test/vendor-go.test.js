@@ -19,6 +19,7 @@ import { openDb } from "../src/db.js";
 
 const cli = (root, ...args) =>
   spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "go-agent" },

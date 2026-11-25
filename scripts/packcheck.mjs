@@ -38,7 +38,7 @@ const bad = (name, detail) => {
 };
 const check = (name, cond, detail) => (cond ? ok(name) : bad(name, detail));
 const sh = (cwd, cmd, args, opts = {}) =>
-  spawnSync(cmd, args, { cwd, encoding: "utf8", timeout: 180000, ...opts });
+  spawnSync(cmd, args, { windowsHide: true, cwd, encoding: "utf8", timeout: 180000, ...opts });
 // Windows 上 npm 是 npm.cmd：Node 18+（CVE-2024-27980 修复后）不许无 shell 直接 spawn .cmd，
 // 而 shell:true 又会把带空格的路径拆坏（临时目录/用户目录里常见空格）。
 // npm 脚本运行时会给出 npm_execpath（npm 自己的 JS 入口），用当前 node 执行它最稳；

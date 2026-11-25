@@ -70,7 +70,7 @@ test("CLI：path approve 与 path revoke 打得出契约，也认得出错误用
   const draft = draftPath(db, root, reqId);
   const cli = (...args) => {
     try {
-      return { code: 0, out: execFileSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
+      return { code: 0, out: execFileSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
     } catch (error) {
       return { code: error.status ?? 1, out: String(error.stdout ?? "") + String(error.stderr ?? "") };
     }

@@ -18,7 +18,7 @@ import { makeRepo, BIN } from "./helpers.js";
 function cli(root, ...args) {
   const env = { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "agent" };
   try {
-    return { code: 0, stdout: execFileSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8", env }) };
+    return { code: 0, stdout: execFileSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd: root, encoding: "utf8", env }) };
   } catch (error) {
     return { code: error.status ?? 1, stdout: String(error.stdout ?? ""), stderr: String(error.stderr ?? "") };
   }
@@ -123,7 +123,7 @@ test("approve 的路径：批准后契约真的进 git，Agent 改不动它", ()
   const root = soloProject();
   cli(root, "intake", "标题", "--accept", "npm test :: exit==0");
   cli(root, "approve", "FR-001", "--path", "P-001");
-  const log = execFileSync("git", ["log", "--oneline"], { cwd: root, encoding: "utf8" });
+  const log = execFileSync("git", ["log", "--oneline"], { windowsHide: true, cwd: root, encoding: "utf8" });
   assert.match(log, /chore\(devcontrol\): approve/, `契约要被提交进仓库：${log}`);
   const contracts = fs.readdirSync(path.join(root, ".devcontrol/contracts"));
   assert.ok(contracts.length >= 1, "契约文件要落盘");

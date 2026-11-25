@@ -99,7 +99,7 @@ test("CLI：DEVCONTROL_ACTOR 一路传到事件里", () => {
   const r = spawnSync(
     process.execPath,
     [BIN, "task", "create", "--req", "FR-001", "--path", "P-001", "--title", "命令行建的", "--scope", "src"],
-    { cwd: root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "cli-agent" } },
+    { windowsHide: true, cwd: root, encoding: "utf8", env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "cli-agent" } },
   );
   assert.equal(r.status, 0, r.stderr);
 

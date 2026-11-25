@@ -13,6 +13,7 @@ import { makeRepo, initFlow, BIN } from "./helpers.js";
 /** 最小 MCP 客户端：initialize → tools/list → tools/call */
 function startMcp(root) {
   const child = spawn(process.execPath, [BIN, "mcp"], {
+    windowsHide: true,
     cwd: root,
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "mcp-probe", DEVCONTROL_CONSOLE: "0" },
     stdio: ["pipe", "pipe", "pipe"],

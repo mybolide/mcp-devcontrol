@@ -11,6 +11,7 @@ import { BIN, makeRepo } from "./helpers.js";
 const run = (cwd, args) => {
   try {
     const stdout = execFileSync(process.execPath, [BIN, ...args], {
+      windowsHide: true,
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -59,6 +60,7 @@ const followCli = (root, cli) => {
   assert.match(cli, /^devcontrol /, `next.cli 该是能直接敲的 devcontrol 命令：${cli}`);
   try {
     const stdout = execFileSync(process.execPath, [BIN, ...splitCliArgs(cli.replace(/^devcontrol\s+/, ""))], {
+      windowsHide: true,
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

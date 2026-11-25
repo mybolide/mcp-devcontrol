@@ -15,6 +15,7 @@ import { hintFor } from "../src/hints.js";
 
 const run = (root, ...args) =>
   spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "probe-agent" },

@@ -19,6 +19,7 @@ const BIN = path.resolve(import.meta.dirname, "../bin/devcontrol.js");
 
 function dc(root, args) {
   const r = spawnSync(process.execPath, [BIN, ...args], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "dogfood" },

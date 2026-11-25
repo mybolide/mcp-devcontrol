@@ -140,6 +140,7 @@ test("disciplineStats：只有门禁拒绝时，返工来自 review_round（行�
 function run(root, args) {
   try {
     const stdout = execFileSync(process.execPath, [BIN, ...args], {
+      windowsHide: true,
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

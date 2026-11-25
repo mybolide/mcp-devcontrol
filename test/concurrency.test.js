@@ -40,7 +40,7 @@ test("并发抢同一个任务：只有一个进程成功", async () => {
     actors.map(
       (actor) =>
         new Promise((resolve) => {
-          const child = spawn(process.execPath, [BIN, "task", "claim", task.id, "--actor", actor], { cwd: root });
+          const child = spawn(process.execPath, [BIN, "task", "claim", task.id, "--actor", actor], { windowsHide: true, cwd: root });
           let err = "";
           child.stderr.on("data", (d) => (err += d));
           child.on("close", (code) => resolve({ actor, code, err }));

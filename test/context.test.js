@@ -22,7 +22,7 @@ import {
 } from "../src/context.js";
 
 const run = (cwd, args) => {
-  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [BIN, ...args], { windowsHide: true, cwd, encoding: "utf8" });
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 };
 

@@ -38,6 +38,7 @@ function runLine(root, line) {
   if (cur) argv.push(cur);
   assert.equal(argv[0], "devcontrol", `命令必须以 devcontrol 开头：${line}`);
   return execFileSync(process.execPath, [BIN, ...argv.slice(1)], {
+    windowsHide: true,
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, DEVCONTROL_ROOT: root, DEVCONTROL_ACTOR: "agent" },

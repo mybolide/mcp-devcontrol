@@ -101,7 +101,7 @@ test("纯 CLI 能建任务与领任务（init --no-mcp 之后）", () => {
 
 test("脚手架：init 只生成一条覆盖全项目的根 Path", () => {
   const root = makeRepo();
-  execFileSync(process.execPath, [BIN, "init", "--no-mcp"], { cwd: root, encoding: "utf8" });
+  execFileSync(process.execPath, [BIN, "init", "--no-mcp"], { windowsHide: true, cwd: root, encoding: "utf8" });
   const db = openDb(root);
   const paths = db.prepare("SELECT id,allowed_paths_json FROM paths").all();
   assert.equal(paths.length, 1, `应只有一条 Path，实际 ${paths.length}`);
