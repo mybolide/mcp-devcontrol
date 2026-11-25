@@ -20,6 +20,7 @@ import {
   pathPrunePreview,
   pathApprove,
   pathRetest,
+  pathRevoke,
   taskAdjust,
   taskReopen,
   taskRank,
@@ -36,6 +37,8 @@ import {
   listDocs,
   listQuestions,
   listRuns,
+  ownerNote,
+  listNotes,
 } from "./store.js";
 import { editMemory, listMemories, memoryConfig, promoteMemory, softDeleteMemory } from "./memory.js";
 import { effectiveSettings, readSettings, settingsFile, writeSettings } from "./settings.js";
@@ -70,6 +73,10 @@ const REQUIRED = {
   "path.prune-preview": ["pathId"],
   // 只冻一条 Path（需求已批准时的路径）：同样只走 Owner 通道，不进 MCP dispatcher。
   "path.approve": ["pathId"],
+  // 驳回草稿 Path：范围写歪了就废弃它（理由进审计），Abandon 是作废需求，两件事别混。
+  "path.revoke": ["pathId", "reason"],
+  // Owner 的备注：写事件流，不参与任何门禁判断，所以没有 MCP 侧的动作。
+  note: ["target", "text"],
   "memory.promote": ["id"],
   "memory.edit": ["id"],
   "memory.drop": ["id"],
@@ -93,6 +100,8 @@ const RAW_ACTIONS = {
   "path.prune-preview": (db, root, p) => pathPrunePreview(db, root, p),
   "path.retest": (db, root, p) => pathRetest(db, root, p),
   "path.approve": (db, root, p) => pathApprove(db, root, p),
+  "path.revoke": (db, root, p) => pathRevoke(db, root, p),
+  note: (db, root, p) => ownerNote(db, p),
   handoff: (db, root, p) => handoff(db, p, root),
   release: (db, root, p) => taskRelease(db, p),
   // Owner 直接下单：单人场景里人心里已经知道要做什么，没必要非得等 Agent 拆出机器标题。
@@ -380,6 +389,7 @@ export async function startConsole(args) {
           return { ...d, drift };
         }),
         questions: listQuestions(adb),
+        notes: listNotes(adb),
       // 需求级结果汇总：给 Agent Studio 一个「这条需求到底做完没、交付了什么」的结构化出口，
       // 不用它自己去拼任务/证据/事件（也就不会把过程里的每次调用都当通知推给人）
       results: adb.prepare("SELECT id FROM requirements ORDER BY id").all().map((r) => requirementResult(adb, r.id)),

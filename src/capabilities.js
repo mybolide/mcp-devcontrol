@@ -32,7 +32,7 @@ export const CAPABILITIES = [
     action: null,
     mcp: null,
     cli: { sub: "path revoke", flags: ["reason"] },
-    console: null,
+    console: "path.revoke",
   },
   {
     name: "建任务",
@@ -89,6 +89,14 @@ export const CAPABILITIES = [
     mcp: null,
     cli: null,
     console: "path.retest",
+  },
+  {
+    name: "给事项写备注（人的话，留给后面看）",
+    // 备注不参与门禁：既不能放开也不能堵住流程。所以只走 Owner 通道，不进 MCP。
+    action: null,
+    mcp: null,
+    cli: null,
+    console: "note",
   },
   {
     name: "调预算",

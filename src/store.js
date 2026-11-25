@@ -1173,3 +1173,27 @@ export function setPathUnion(db, on) {
   });
   return { union: Boolean(on) };
 }
+
+/**
+ * Owner 的备注：只落进事件流，不改需求 / Path / 任务 / Bug 的任何字段。
+ *
+ * 为什么不塞进 status 或 detail 列：备注是「人的话」，一旦写进被机器当事实读的地方，
+ * 它立刻变成第二套口径（T-118 的教训）。事件不可变，谁在什么时候说了什么留得住。
+ * 它不参与任何门禁判断——备注不该能放开或堵住流程。
+ */
+export function ownerNote(db, { target, text, actor = "owner" }) {
+  const t = String(target ?? "").trim();
+  const body = String(text ?? "").trim();
+  if (!t) fail("INVALID_ARGUMENT", "备注要指向一条事项（需求 / Path / 任务 / Bug 的编号）");
+  if (body.length < 2) fail("INVALID_ARGUMENT", "备注不能为空");
+  logEvent(db, { actor, channel: "owner", action: "note", taskId: t, detail: body });
+  return { target: t, text: body };
+}
+
+/** 读备注：控制台弹窗按事项取，不传 target 就给最近一批。 */
+export function listNotes(db, { target = null, limit = 200 } = {}) {
+  const rows = target
+    ? db.prepare("SELECT at, actor, task_id, detail FROM events WHERE action='note' AND task_id=? ORDER BY id DESC").all(String(target))
+    : db.prepare("SELECT at, actor, task_id, detail FROM events WHERE action='note' ORDER BY id DESC LIMIT ?").all(Number(limit) || 200);
+  return rows.map((r) => ({ at: r.at, actor: r.actor, target: r.task_id, text: r.detail }));
+}
