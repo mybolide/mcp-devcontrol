@@ -342,6 +342,7 @@
           <span class="eyebrow">INBOX</span>
           <h1>需要你决定的</h1>
           <p class="sub">批准需求与 Path、回答 Agent 的提问、裁决 Bug、把隔离区里的经验提炼成通则。其余工序由内核和 Agent 走完。</p>
+          <button class="btn primary" id="new-intake" style="margin-top:10px">＋ 提需求 / 报 Bug</button>
         </div>
         <div class="metrics" id="metrics"></div>
         <div class="panel">
@@ -350,18 +351,6 @@
             <thead><tr><th>类型</th><th>事项</th><th>要点</th><th>操作</th></tr></thead>
             <tbody id="inbox"></tbody>
           </table>
-        </div>
-        <div class="panel" style="margin-top: 18px">
-          <h2>新建</h2>
-          <div class="form-row">
-            <select id="kind"><option value="requirement">需求</option><option value="bug">Bug</option></select>
-            <input id="title" placeholder="标题" />
-          </div>
-          <textarea id="intake-detail" rows="3" placeholder="目标 / 现象（需求填目标，Bug 填复现步骤）"></textarea>
-          <div class="form-row" style="margin-top: 8px">
-            <input id="assertion" placeholder="验收断言，例如 npm test :: exit==0" />
-            <button class="btn primary" id="create" style="flex: 0 0 auto">提交</button>
-          </div>
         </div>
       </section>
 
@@ -1480,7 +1469,11 @@
         const pth = s.digest.path;
         $("project").textContent = `· ${s.project?.name ?? ""}${req ? ` · 需求 ${req.id}` : ""}${pth ? ` · Path ${pth.id}` : ""}`.trim();
         $("head").textContent = s.digest.head ? `当前版本 ${s.digest.head}` : "还没有提交";
-        $("meta").textContent = `${pth ? `改动范围：${pth.allowed?.join("、") || "整个仓库"}` : "还没有 Path"}${s.digest.task?.reviewRound ? ` · 返工过 ${s.digest.task.reviewRound} 次` : ""}`;
+        // 侧栏底部只留一句「现在能改多大范围」：十几个 crates/xxx/** 挤在 180px 里没人读，
+        // 明细去「需求」页看（Path 行 / 详情弹窗），这里悬停也能看到原文。
+        const scope = pth?.allowed ?? [];
+        $("meta").textContent = `${pth ? `改动范围：${scope.length ? `${scope.length} 处` : "整个仓库"}` : "还没有 Path"}${s.digest.task?.reviewRound ? ` · 返工过 ${s.digest.task.reviewRound} 次` : ""}`;
+        $("meta").title = scope.length ? scope.join("\n") : "";
         renderMetrics(s.digest);
         renderInbox(s);
         renderTasks(s);
@@ -1604,13 +1597,29 @@
             });
           return owner("task.add", { requirementId: r.values.requirementId, pathId: r.values.pathId, kind: r.values.kind, delivery: r.values.delivery, title: r.values.title, scope, acceptance });
         }
-        if (b.id === "create") {
-          const kind = $("kind").value;
-          const payload =
-            kind === "bug"
-              ? { type: "bug", title: $("title").value, symptom: $("intake-detail").value, expected: "", repro: [$("intake-detail").value] }
-              : { type: "requirement", title: $("title").value, goal: $("intake-detail").value, acceptance: [$("assertion").value || "npm test :: exit==0"] };
-          return owner("intake", payload);
+        // 提需求 / 报 Bug：表单收进弹窗，页面上只留一个按钮（页面是清单，不是表单集）
+        if (b.id === "new-intake") {
+          const r = await openSheet({
+            title: "提需求 / 报 Bug",
+            desc: "需求是「要做什么」：批下来会绑一条 Path（文件范围 + 冻结的验收命令）。Bug 是「什么坏了」：采纳后进修复队列。",
+            okText: "登记",
+            fields: [
+              {
+                name: "kind",
+                label: "类型",
+                type: "select",
+                options: [{ value: "requirement", label: "需求" }, { value: "bug", label: "Bug" }],
+              },
+              { name: "title", label: "一句话说清", type: "text", minLength: 4, placeholder: "例如：周报要能按周导出" },
+              { name: "detail", label: "目标 / 现象", type: "textarea", rows: 3, placeholder: "需求填目标与不做什么；Bug 填怎么复现" },
+              // required:false —— 报 Bug 时这一项本来就该空着；需求不填由内核按默认断言走
+              { name: "assertion", label: "验收断言（需求用）", type: "text", required: false, placeholder: "npm test :: exit==0", help: "Bug 不用填；需求不填就按 npm test :: exit==0" },
+            ],
+          });
+          if (!r.ok) return;
+          return owner("intake", r.values.kind === "bug"
+            ? { type: "bug", title: r.values.title, symptom: r.values.detail, expected: "", repro: [r.values.detail] }
+            : { type: "requirement", title: r.values.title, goal: r.values.detail, acceptance: [r.values.assertion || "npm test :: exit==0"] });
         }
         if (b.dataset.pathApprove) return owner("path.approve", { pathId: b.dataset.pathApprove });
         // 驳回草稿 Path：废弃这条 Path 本身（需求不动，和「驳回需求」是两件事）。

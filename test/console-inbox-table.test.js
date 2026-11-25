@@ -90,3 +90,33 @@ test("弹窗里做完动作会自动收起，也不和自动刷新打架", () =>
   // 弹窗开着时不要在底下重绘（否则正看着的详情会自己消失）
   assert.match(script, /if \(!force && document\.querySelector\("dialog\[open\]"\)\) return;/);
 });
+
+test("页面是清单不是表单：「新建」收进弹窗，侧栏只留一句改动范围", () => {
+  // ① 收件箱页上只留一个按钮：表单铺在页面上，人得先跨过一张表才看得到待办
+  const section = src.slice(src.indexOf('<section class="view" data-view="inbox">'), src.indexOf('<section class="view" data-view="reqs"'));
+  assert.match(section, /<button class="btn primary" id="new-intake"/, "收件箱页要有「提需求 / 报 Bug」按钮");
+  for (const id of ["create", "kind", "title", "intake-detail", "assertion"]) {
+    assert.equal(src.includes(`id="${id}"`), false, `页面上的表单字段 #${id} 应该已经收进弹窗`);
+  }
+
+  // ② 点击后是弹窗：复用 openSheet（自带校验、字数计数、Esc 关），不是自己手搓一个
+  const handler = script.slice(script.indexOf('document.addEventListener("click"'));
+  assert.match(handler, /if \(b\.id === "new-intake"\) \{/, "按钮要有 handler");
+  const fn = handler.slice(handler.indexOf('if (b.id === "new-intake")'), handler.indexOf("data.pathApprove"));
+  assert.match(fn, /await openSheet\(\{/);
+  for (const name of ["kind", "title", "detail", "assertion"]) {
+    assert.ok(fn.includes(`name: "${name}"`), `弹窗缺 ${name} 字段`);
+  }
+  assert.match(fn, /name: "title", label: "一句话说清", type: "text", minLength: 4/, "标题要挡掉「改一下」这种没法验收的写法");
+  assert.match(fn, /name: "assertion", [^}]*required: false/, "报 Bug 时验收断言本来就该空着");
+  // 提交复用既有的 intake 动作：需求走 acceptance，Bug 走现象/复现
+  assert.match(fn, /owner\("intake", r\.values\.kind === "bug"/);
+  assert.match(fn, /\{ type: "requirement", title: r\.values\.title, goal: r\.values\.detail, acceptance: \[r\.values\.assertion \|\| "npm test :: exit==0"\] \}/);
+
+  // ③ 侧栏底部给「多大范围」，不给一串 glob：十几个 crates/xxx/** 挤在 180px 里没人读
+  assert.ok(src.includes('改动范围：${scope.length ? `${scope.length} 处` : "整个仓库"}'), "侧栏要显示改动范围的规模，不是清单");
+  assert.ok(src.includes('$("meta").title = scope.length ? scope.join("\\n") : "";'), "原文 glob 放进 title：想看的人悬停就有");
+  const metaLine = script.slice(script.indexOf('$("meta").textContent ='), script.indexOf('$("meta").title ='));
+  assert.equal(metaLine.includes("allowedPaths"), false, "侧栏文本里不许拼 Path 明细");
+  assert.equal(metaLine.includes(".join("), false, "侧栏文本里不许 join 出 glob 墙");
+});
