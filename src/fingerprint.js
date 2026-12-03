@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { isIgnored, lsFiles, lsTree } from "./git.js";
-import { isVendorDir } from "./vendor.js";
+import { lsFilesCached, lsFilesOthers, lsTree, repoMode } from "./git.js";
+import { isVendorDir, isVendorPath } from "./vendor.js";
 
 export const MAX_SCOPE_FILES = 2000;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -54,19 +54,28 @@ function walk(root, dir = "", out = []) {
 }
 
 export function scopeFiles(root, scope) {
-  let tracked = [];
-  try {
-    tracked = lsFiles(root);
-  } catch {
-    tracked = []; // 弱模式（无 git）
-  }
-  const cand = new Set([...walk(root), ...tracked]);
   const out = [];
-  for (const rel of cand) {
-    const p = toPosix(rel);
-    if (!inScope(p, scope)) continue;
-    if (isIgnored(root, p)) continue;
-    out.push(p);
+  if (repoMode(root) === "git") {
+    // Git 模式：两条批量命令拿全候选集，不再「遍历整个工作区后逐文件问 Git」——
+    // 几千个 check-ignore 子进程正是 claim 超时的根源（B-001）。
+    //   cached = 已跟踪文件（含工作区里已删除的，删除检查靠它）
+    //   others --exclude-standard = 未跟踪且未被忽略的新文件；被忽略的文件根本不会被枚举
+    // 这里任何 Git 异常都直接抛出：静默降级成文件系统遍历会把忽略的大文件拖进快照。
+    const tracked = new Set(lsFilesCached(root).map(toPosix));
+    const cand = new Set([...tracked, ...lsFilesOthers(root).map(toPosix)]);
+    for (const p of cand) {
+      if (!inScope(p, scope)) continue;
+      // vendor 排除只对未跟踪文件生效：已跟踪的是有人特意提交的，内核不翻案
+      // （与 vendor.js 头部约定一致；node_modules 里被跟踪的文件照常参与指纹）。
+      if (!tracked.has(p) && isVendorPath(p, root)) continue;
+      out.push(p);
+    }
+  } else {
+    // 只有弱模式（无 Git）才走文件系统遍历
+    for (const rel of walk(root)) {
+      const p = toPosix(rel);
+      if (inScope(p, scope)) out.push(p);
+    }
   }
   return out.sort();
 }

@@ -227,8 +227,11 @@ export function taskCreate(db, root, input, actor = "agent") {
  *
  * 缺任一条件都保持 code，不猜、不放宽门禁。迁移写 system 审计事件，且只在 claim
  * 成功后发生，避免把普通实现任务或尚未验证的任务静默改成交付证据。
+ *
+ * B-001：探测（git log / status / 指纹）是慢活，拆到写事务**外**跑；事务里只落
+ * applyLegacyMigration 那一条 CAS UPDATE。普通任务在特征检查处就返回，不碰 Git。
  */
-function migrateLegacyCoverageTaskToVerify(db, root, task, currentHead) {
+function legacyMigrationProbe(db, root, task, currentHead) {
   if (
     !currentHead ||
     task.delivery !== "code" ||
@@ -272,77 +275,119 @@ function migrateLegacyCoverageTaskToVerify(db, root, task, currentHead) {
       ) return null;
     }
 
-    const updated = db.prepare("UPDATE tasks SET delivery='verify', updated_at=? WHERE id=? AND delivery='code'").run(now(), task.id);
-    if (updated.changes !== 1) return null;
-    const reason = "legacy coverage task auto-migrated: all frozen assertions passed on current HEAD; clean worktree; no task-owned commits";
-    logEvent(db, { actor: "system", action: "task.delivery.auto-migrate", taskId: task.id, detail: reason });
-    return { from: "code", to: "verify", reason };
+    return "legacy coverage task auto-migrated: all frozen assertions passed on current HEAD; clean worktree; no task-owned commits";
   } catch {
     // 自动迁移失败时按原交付模式继续；绝不因迁移探测故障放宽或阻断正常 claim。
     return null;
   }
 }
 
+/** 事务内应用迁移结论：CAS delivery='code' 防并发重复迁移；探测结论为空就什么都不做。 */
+function applyLegacyMigration(db, task, reason) {
+  if (!reason) return null;
+  const updated = db.prepare("UPDATE tasks SET delivery='verify', updated_at=? WHERE id=? AND delivery='code'").run(now(), task.id);
+  if (updated.changes !== 1) return null;
+  logEvent(db, { actor: "system", action: "task.delivery.auto-migrate", taskId: task.id, detail: reason });
+  return { from: "code", to: "verify", reason };
+}
+
 // ── task.claim ─────────────────────────────────────────────────────────────
 
+/**
+ * claim 的只读门禁：状态 / 授权 / 契约 / 依赖 / WIP / scope 冲突 / parked。
+ *
+ * B-001：必须跑两遍——写事务前对预读行跑一遍，事务内对**重读**的行再跑一遍。
+ * 算指纹要枚举工作区并哈希内容，大 repo 能到秒级；这期间任务可能被别人领走、
+ * 被 parked、Path 被撤。事务前的结论不能直接带进事务，CAS 只兜最后那一步 UPDATE。
+ * 返回契约与共享目录信息，供事务内复用。
+ */
+function claimGates(db, root, t, actor) {
+  if (t.status === "done") fail("E_ILLEGAL_TRANSITION", `${t.id} 已完成`);
+  // 终态要各说各的：abandoned 是「需求作废连带放弃」，不是「有人占着」。
+  // 走到 CAS 的兜底会被报成「由他人持有」——那条消息既错又荒谬（根本没人持有）。
+  if (t.status === "abandoned") {
+    fail("E_ABANDONED", `${t.id} 已随需求作废，不能再领`, { taskId: t.id, status: t.status });
+  }
+  const req = getReq(db, t.requirement_id);
+  if (!req || ["draft", "parked"].includes(req.status)) fail("E_NEED_APPROVED", `需求状态 ${req?.status}`);
+  const p = getPath(db, t.path_id);
+  const body = contractOf(db, root, p);
+  within(t.scope, body.allowedPaths);
+  checkAcceptance(t.acceptance, body);
+  for (const dep of t.dependsOn) {
+    const d = getTask(db, dep);
+    if (!d || d.status !== "done") fail("E_DEP_OPEN", `前置 ${dep} 未完成`, { dep, status: d?.status ?? "missing" });
+  }
+  // WIP 先查：手上有活是最根本的原因。先报 scope 冲突会把人引到错的方向——
+  // 他换个 scope 再来，照样被 WIP 挡住。
+  const mine = db.prepare("SELECT id FROM tasks WHERE status='doing' AND claimed_by=? AND id<>?").all(actor, t.id);
+  if (mine.length) fail("E_WIP_LIMIT", `你手上还有 ${mine[0].id}`, { holding: mine[0].id });
+  // 注意：这里必须传 t.id，否则 id<>NULL 恒不成立，相交检查会形同虚设（并发探针发现的）
+  const doing = db
+    .prepare("SELECT id, scope_json FROM tasks WHERE status='doing' AND id<>? AND closing_token IS NULL")
+    .all(t.id)
+    .map((r) => ({ id: r.id, scope: JSON.parse(r.scope_json) }));
+  const shared = [];
+  for (const other of doing) {
+    if (conflicts(t.scope, other.scope)) {
+      fail("E_SCOPE_OVERLAP", `与在办任务 ${other.id} 抢同一片地`, { conflict: other.id, scope: other.scope });
+    }
+    // 相交但不冲突：共享目录（多半是 test/）。不拦，但要告诉 Agent 别改同一个文件。
+    const overlap = t.scope.filter((p) => intersect([p], other.scope));
+    if (overlap.length) shared.push({ task: other.id, paths: overlap });
+  }
+  // parked 必须由 Owner reopen，Agent 不能自己重开：连续失败 3 次是「需要人看一眼」的信号，
+  // 让它自己领回去重试第 4 次，等于把这套门禁当摆设。
+  if (t.status === "parked") {
+    // 挂起不该是死路：代码/证据类失败，Agent 自己 task.rework 就能回去重试；
+    // 授权类才需要人。措辞必须和 reworkState 的判据一致，否则又是一封「让人干等」的信。
+    fail("E_PARKED", `${t.id} 已 parked（连续失败 3 次）：先用 task.rework 看是谁的问题——代码/证据类会放你回去重试，授权类会明确告诉你等 Owner`, {
+      taskId: t.id,
+      hint: `devcontrol task rework ${t.id}`,
+    });
+  }
+  return { p, body, shared };
+}
+
 export function taskClaim(db, root, input, actor = "agent") {
+  // —— 第一段（事务外）：只读预检 + 昂贵快照 ——
+  // 指纹要枚举工作区、逐文件哈希；旧实现把它放在 BEGIN IMMEDIATE 写锁里，
+  // 大 repo 上持锁数秒乃至数十秒，并发领取/证据写入全被堵到超时（B-001）。
+  // 现在先算完再进事务；事务内重读任务、重跑全部门禁，再走原来的 CAS。
+  const t0 = getTask(db, input.id);
+  if (!t0) fail("NOT_FOUND", `任务不存在：${input.id}`);
+  claimGates(db, root, t0, actor);
+  let anchor = null;
+  try {
+    anchor = head(root);
+  } catch {
+    anchor = null; // 弱模式
+  }
+  const fp = fingerprint(root, t0.scope, anchor);
+  // 接活那一刻工作区里已经有的改动，不是这个任务干的（多半是上一任留下的）。
+  // 记下来，commit 时才分得清「我写的」和「我继承的」——否则接手的人把前任的活
+  // 一起提交，盖上自己的 Task-Id，归属就说不清了（T-095）。
+  // 必须带 --untracked-files=all：上一任留下的半成品多半是新建文件，
+  // 只用 --untracked-files=no 会看不见它们，快照就成了摆设。
+  let dirtyAtClaim = null;
+  try {
+    dirtyAtClaim = statusPorcelain(root, ["--untracked-files=all"])
+      .split("\n")
+      .filter((line) => line.length > 3)
+      .map((line) => line.slice(3).trim().replace(/^"|"$/g, ""))
+      .filter((f) => f && !f.startsWith(".devcontrol/") && !isVendorPath(f, root));
+  } catch {
+    // 弱模式没有 git：没有继承的概念
+  }
+  const migrationReason = legacyMigrationProbe(db, root, t0, anchor);
+  const exp = new Date(Date.now() + CLAIM_TTL_MS).toISOString();
+  // —— 第二段（写事务）：重检 + CAS + 记账。这里只做毫秒级操作，没有文件遍历/哈希 ——
   return tx(db, () => {
     const t = getTask(db, input.id);
     if (!t) fail("NOT_FOUND", `任务不存在：${input.id}`);
-    if (t.status === "done") fail("E_ILLEGAL_TRANSITION", `${t.id} 已完成`);
-    // 终态要各说各的：abandoned 是「需求作废连带放弃」，不是「有人占着」。
-    // 走到 CAS 的兜底会被报成「由他人持有」——那条消息既错又荒谬（根本没人持有）。
-    if (t.status === "abandoned") {
-      fail("E_ABANDONED", `${t.id} 已随需求作废，不能再领`, { taskId: t.id, status: t.status });
-    }
-    const req = getReq(db, t.requirement_id);
-    if (!req || ["draft", "parked"].includes(req.status)) fail("E_NEED_APPROVED", `需求状态 ${req?.status}`);
-    const p = getPath(db, t.path_id);
-    const body = contractOf(db, root, p);
-    within(t.scope, body.allowedPaths);
-    checkAcceptance(t.acceptance, body);
-    for (const dep of t.dependsOn) {
-      const d = getTask(db, dep);
-      if (!d || d.status !== "done") fail("E_DEP_OPEN", `前置 ${dep} 未完成`, { dep, status: d?.status ?? "missing" });
-    }
-    // WIP 先查：手上有活是最根本的原因。先报 scope 冲突会把人引到错的方向——
-    // 他换个 scope 再来，照样被 WIP 挡住。
-    const mine = db.prepare("SELECT id FROM tasks WHERE status='doing' AND claimed_by=? AND id<>?").all(actor, t.id);
-    if (mine.length) fail("E_WIP_LIMIT", `你手上还有 ${mine[0].id}`, { holding: mine[0].id });
-    // 注意：这里必须传 t.id，否则 id<>NULL 恒不成立，相交检查会形同虚设（并发探针发现的）
-    const doing = db
-      .prepare("SELECT id, scope_json FROM tasks WHERE status='doing' AND id<>? AND closing_token IS NULL")
-      .all(t.id)
-      .map((r) => ({ id: r.id, scope: JSON.parse(r.scope_json) }));
-    const shared = [];
-    for (const other of doing) {
-      if (conflicts(t.scope, other.scope)) {
-        fail("E_SCOPE_OVERLAP", `与在办任务 ${other.id} 抢同一片地`, { conflict: other.id, scope: other.scope });
-      }
-      // 相交但不冲突：共享目录（多半是 test/）。不拦，但要告诉 Agent 别改同一个文件。
-      const overlap = t.scope.filter((p) => intersect([p], other.scope));
-      if (overlap.length) shared.push({ task: other.id, paths: overlap });
-    }
+    const { p, body, shared } = claimGates(db, root, t, actor);
     for (const row of db.prepare("SELECT id FROM tasks WHERE status='doing' AND closing_token IS NULL AND claim_expires_at < ?").all(now())) {
       db.prepare("UPDATE tasks SET status='backlog', claimed_by=NULL, claimed_at=NULL, claim_expires_at=NULL WHERE id=?").run(row.id);
-    }
-    let anchor = null;
-    try {
-      anchor = head(root);
-    } catch {
-      anchor = null; // 弱模式
-    }
-    const fp = fingerprint(root, t.scope, anchor);
-    const exp = new Date(Date.now() + CLAIM_TTL_MS).toISOString();
-    // parked 必须由 Owner reopen，Agent 不能自己重开：连续失败 3 次是「需要人看一眼」的信号，
-    // 让它自己领回去重试第 4 次，等于把这套门禁当摆设。
-    if (t.status === "parked") {
-      // 挂起不该是死路：代码/证据类失败，Agent 自己 task.rework 就能回去重试；
-      // 授权类才需要人。措辞必须和 reworkState 的判据一致，否则又是一封「让人干等」的信。
-      fail("E_PARKED", `${t.id} 已 parked（连续失败 3 次）：先用 task.rework 看是谁的问题——代码/证据类会放你回去重试，授权类会明确告诉你等 Owner`, {
-        taskId: t.id,
-        hint: `devcontrol task rework ${t.id}`,
-      });
     }
     // 重领时 base_head 不能往后挪。Owner 调预算 / 重新批准会在任务自己的提交**之后**
     // 产生一个新的契约提交；直接拿最新契约提交当起点，就把任务已有的提交甩出了区间，
@@ -376,25 +421,11 @@ export function taskClaim(db, root, input, actor = "agent") {
       });
     }
     logEvent(db, { actor, action: "task.claim", taskId: t.id, detail: actor });
-    const deliveryMigration = migrateLegacyCoverageTaskToVerify(db, root, t, anchor);
+    const deliveryMigration = applyLegacyMigration(db, t, migrationReason);
     if (deliveryMigration) t.delivery = "verify";
     // 项目上下文在 claim 这一刻读一次，随返回一起下发（见下面 return 里的 context）。
     const ctxLoaded = loadContext(root);
-    // 接活那一刻工作区里已经有的改动，不是这个任务干的（多半是上一任留下的）。
-    // 记下来，commit 时才分得清「我写的」和「我继承的」——否则接手的人把前任的活
-    // 一起提交，盖上自己的 Task-Id，归属就说不清了（T-095）。
-    try {
-      // 必须带 --untracked-files=all：上一任留下的半成品多半是新建文件，
-      // 只用 --untracked-files=no 会看不见它们，快照就成了摆设。
-      const dirtyNow = statusPorcelain(root, ["--untracked-files=all"])
-        .split("\n")
-        .filter((line) => line.length > 3)
-        .map((line) => line.slice(3).trim().replace(/^"|"$/g, ""))
-        .filter((f) => f && !f.startsWith(".devcontrol/") && !isVendorPath(f, root));
-      metaSet(db, `dirty-at-claim:${t.id}`, JSON.stringify(dirtyNow));
-    } catch {
-      // 弱模式没有 git：没有继承的概念
-    }
+    if (dirtyAtClaim) metaSet(db, `dirty-at-claim:${t.id}`, JSON.stringify(dirtyAtClaim));
     const verifyCommands = [...new Set((t.acceptance ?? []).map((item) => parseAssertion(item.assertion).command).filter(Boolean))];
     if (!verifyCommands.length) verifyCommands.push(contractCommands(body)[0] ?? "<契约验收命令>");
     return {

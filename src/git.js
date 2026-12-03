@@ -9,11 +9,11 @@ const ENV = {
   LC_ALL: "C",
 };
 
-export function git(root, args, { input } = {}) {
+export function git(root, args, { input, env } = {}) {
   try {
     return execFileSync("git", args, {
       cwd: root,
-      env: ENV,
+      env: env ? { ...ENV, ...env } : ENV,
       input,
       encoding: "utf8",
       stdio: ["pipe", "pipe", "pipe"],
@@ -63,12 +63,39 @@ export function lsFiles(root) {
   return out.split("\n").map((s) => s.trim()).filter(Boolean);
 }
 
+/** 批量枚举已跟踪文件（NUL 分隔）：含工作区里已删除的，删除检查靠它。 */
+export function lsFilesCached(root) {
+  return git(root, ["ls-files", "-z", "--cached"]).split("\0").filter(Boolean);
+}
+
+/** 批量枚举未跟踪且未被忽略的文件（NUL 分隔）：被忽略的文件根本不会出现。 */
+export function lsFilesOthers(root) {
+  return git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean);
+}
+
+/**
+ * 仓库模式判定：不是仓库 / 没装 git → weak；其它 Git 失败是真错误，直接抛。
+ * 不能像 isRepo 那样把一切异常都吞成 false——仓库损坏时静默降级成文件系统遍历，
+ * 会把被忽略的大文件拖进快照（B-001）。
+ */
+export function repoMode(root) {
+  try {
+    return git(root, ["rev-parse", "--is-inside-work-tree"]).trim() === "true" ? "git" : "weak";
+  } catch (error) {
+    if (error.status === undefined || /not a git repository/i.test(error.stderr ?? "")) return "weak";
+    throw error;
+  }
+}
+
 export function isIgnored(root, rel) {
   try {
-    git(root, ["check-ignore", "-q", "--", rel]);
-    return true;
-  } catch {
-    return false;
+    // check-ignore 单独关掉字面路径开关：全局 GIT_LITERAL_PATHSPECS=1 是给 add/commit
+    // 的路径参数用的，带进这里会干扰忽略规则匹配（B-001）。只覆盖这一条命令的环境。
+    git(root, ["check-ignore", "-q", "--", rel], { env: { GIT_LITERAL_PATHSPECS: "0" } });
+    return true; // 退出码 0 = 已忽略
+  } catch (error) {
+    if (error.status === 1) return false; // 退出码 1 = 未忽略
+    throw error; // 其它退出码（如 128）是真实错误，不许装作「未忽略」
   }
 }
 
