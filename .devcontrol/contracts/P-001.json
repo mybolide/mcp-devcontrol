@@ -1,6 +1,6 @@
 {
   "pathId": "P-001",
-  "requirementId": "FR-001",
+  "requirementId": "FR-002",
   "allowedPaths": [
     "."
   ],
