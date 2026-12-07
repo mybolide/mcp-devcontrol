@@ -129,6 +129,15 @@ export function patchId(root, sha) {
 }
 
 /** 逐行保留 git 的两列状态前缀（不能 trim 左空白，否则首行会被切错） */
+// NUL-delimited paths avoid Git's quoting and keep both sides of a rename
+// visible to scope checks (a cross-scope deletion must not disappear).
+export function dirtyPaths(root) {
+  return git(root, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"])
+    .split("\0")
+    .filter((entry) => entry.length > 3)
+    .map((entry) => ({ file: entry.slice(3), untracked: entry.startsWith("?? ") }));
+}
+
 export function statusPorcelain(root, args = []) {
   return git(root, ["status", "--porcelain", ...args]).replace(/\s+$/, "");
 }

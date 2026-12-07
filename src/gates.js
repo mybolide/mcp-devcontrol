@@ -20,7 +20,7 @@ import { contractCommands, parseAssertion, readContract } from "./contract.js";
 import { fingerprint, inScope, sha256 } from "./fingerprint.js";
 import { assertScopeInsideRepo, assertScopeIsSpecific, suggestScope } from "./scope.js";
 import { CONTEXT_MAX_CHARS, contextDrift, loadContext } from "./context.js";
-import { addedFiles, git, head, isAncestor, logCommits, numstat, patchId, statusPorcelain, trailers } from "./git.js";
+import { addedFiles, dirtyPaths, git, head, isAncestor, logCommits, numstat, patchId, statusPorcelain, trailers } from "./git.js";
 import { evaluate } from "./exec.js";
 import { generalizeHint, memoryConfig, rememberTaskPitfall } from "./memory.js";
 import { insertCompletion, validateCompletionInput } from "./completion.js";
@@ -96,6 +96,34 @@ export function foreignFiles(db, root, taskId) {
 export function fileClashes(db, root, taskId, files) {
   const foreign = foreignFiles(db, root, taskId);
   return files.filter((f) => foreign.has(f)).map((f) => ({ file: f, task: foreign.get(f) }));
+}
+
+/**
+ * Partition the shared working tree by live, approved code-task claims.
+ * A disjoint foreign task may keep editing without blocking this task;
+ * neither an expired claim nor a verify-only task excuses dirty files.
+ * Shared directories retain the existing committed-file clash gate.
+ */
+export function taskWorktreeChanges(db, root, task) {
+  const others = db.prepare(
+    "SELECT t.id, t.scope_json FROM tasks t JOIN paths p ON p.id=t.path_id " +
+    "WHERE t.status='doing' AND t.id<>? AND t.claimed_by IS NOT NULL " +
+    "AND t.claim_expires_at>=? AND t.delivery='code' AND p.status='approved'"
+  ).all(task.id, now()).map((row) => ({ id: row.id, scope: JSON.parse(row.scope_json) }));
+  const mine = [], unowned = [], foreign = [], skipped = [];
+  for (const { file, untracked } of dirtyPaths(root)) {
+    if (untracked && isVendorPath(file, root)) {
+      skipped.push(file);
+    } else if (inScope(file, task.scope)) {
+      mine.push(file);
+    } else if (!file.startsWith(".devcontrol/")) {
+      const owners = others.filter((other) => inScope(file, other.scope));
+      // Ambiguous ownership cannot turn an out-of-scope change into a pass.
+      if (owners.length === 1) foreign.push({ file, task: owners[0].id });
+      else unowned.push(file);
+    }
+  }
+  return { mine, unowned, foreign, skipped };
 }
 
 function within(scope, allowed) {
@@ -386,11 +414,9 @@ export function taskClaim(db, root, input, actor = "agent") {
     try {
       // 必须带 --untracked-files=all：上一任留下的半成品多半是新建文件，
       // 只用 --untracked-files=no 会看不见它们，快照就成了摆设。
-      const dirtyNow = statusPorcelain(root, ["--untracked-files=all"])
-        .split("\n")
-        .filter((line) => line.length > 3)
-        .map((line) => line.slice(3).trim().replace(/^"|"$/g, ""))
-        .filter((f) => f && !f.startsWith(".devcontrol/") && !isVendorPath(f, root));
+      const dirtyNow = dirtyPaths(root)
+        .filter(({ file, untracked }) => !file.startsWith(".devcontrol/") && !(untracked && isVendorPath(file, root)))
+        .map(({ file }) => file);
       metaSet(db, `dirty-at-claim:${t.id}`, JSON.stringify(dirtyNow));
     } catch {
       // 弱模式没有 git：没有继承的概念
@@ -769,25 +795,19 @@ export async function taskClose(db, root, input, opts = {}) {
 
     mark("checks", `归属与 scope 检查通过（${files.length} 个文件 / ${lines} 行）`);
 
-    // 干净判定（需要 git；弱模式没有这个能力）
-    // 依赖/构建产物不算「脏」：装依赖、跑构建是开发中的常态，不该拦住收口。
-    // 只放行未跟踪的那些；已被跟踪的文件照常要求干净（那是有人特意提交的）。
+    // Code tasks can close while disjoint live code tasks have changes.
+    // Verify-only tasks keep the existing clean-tree requirement.
     if (!weak) {
-      const lines = (args) =>
-        statusPorcelain(root, ["--untracked-files=no", ...args])
-          .split("\n")
-          .filter((l) => l.length > 3)
-          .map((l) => l.slice(3).trim().replace(/^"|"$/g, ""))
-          .filter(Boolean);
-      const dirty = lines(["--", ".", ":(exclude).devcontrol"]).filter((f) => !isVendorPath(f, root));
+      const dirty = verify
+        ? dirtyPaths(root).filter(({ file, untracked }) =>
+            !file.startsWith(".devcontrol/") &&
+            !(untracked && isVendorPath(file, root)) &&
+            (!untracked || inScope(file, t.scope))).map(({ file }) => file)
+        : (() => {
+            const changes = taskWorktreeChanges(db, root, t);
+            return [...changes.mine, ...changes.unowned];
+          })();
       if (dirty.length) fail("E_DIRTY_SCOPE", `工作树有未提交改动：${dirty.slice(0, 5).join("、")}`, { files: dirty });
-
-      const untracked = statusPorcelain(root, ["--untracked-files=all", "--", ...t.scope])
-        .split("\n")
-        .filter((l) => l.length > 3)
-        .map((l) => l.slice(3).trim().replace(/^"|"$/g, ""))
-        .filter((f) => f && !f.startsWith(".devcontrol/") && !isVendorPath(f, root));
-      if (untracked.length) fail("E_DIRTY_SCOPE", `scope 内有未跟踪文件：${untracked.slice(0, 5).join("、")}`, { files: untracked });
     }
 
     // R2（核验 Agent 提交的证据，而不是内核自己跑）
