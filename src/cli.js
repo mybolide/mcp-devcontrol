@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { metaGet, metaSet, openDb, dataDir, dbPath } from "./db.js";
-import { ask, bugReport, fileClashes, recordEvidence, taskClose, taskRenew, taskCreate, taskClaim } from "./gates.js";
-import { git, head, isRepo, toplevel, statusPorcelain, commitFiles, lsFiles } from "./git.js";
+import { ask, bugReport, fileClashes, taskWorktreeChanges, recordEvidence, taskClose, taskRenew, taskCreate, taskClaim } from "./gates.js";
+import { git, head, isRepo, toplevel, commitFiles, lsFiles } from "./git.js";
 import { inScope, sha256 } from "./fingerprint.js";
 import { bootstrap } from "./digest.js";
 import { cliCommand } from "./nextcmd.js";
@@ -217,35 +217,13 @@ export function cmdCommit(args) {
   }
   const task = getTask(db, doing[0].id);
   taskRenew(db, root, { id: task.id }, actor); // 写操作续租（契约 §5.1）
-  // 未跟踪的依赖/构建产物不是交付物：既不提交（scope="." 时），也不算 scope 违规（scope="src" 时）。
-  // 已经被 git 跟踪的照常参与——那是有人特意提交的，内核不翻案。
-  const trackedSet = new Set(
-    statusPorcelain(root, ["--untracked-files=no"])
-      .split("\n")
-      .filter((l) => l.length > 3)
-      .map((l) => {
-        const rest = l.slice(3).trim();
-        const arrow = rest.lastIndexOf(" -> ");
-        return (arrow >= 0 ? rest.slice(arrow + 4) : rest).replace(/^"|"$/g, "");
-      })
-      .filter(Boolean),
-  );
-  const raw = statusPorcelain(root, ["--untracked-files=all"])
-    .split("\n")
-    .filter((l) => l.length > 3)
-    .map((l) => {
-      const rest = l.slice(3).trim();
-      const arrow = rest.lastIndexOf(" -> ");
-      return (arrow >= 0 ? rest.slice(arrow + 4) : rest).replace(/^"|"$/g, "");
-    })
-    .filter(Boolean);
-  const dirty = raw.filter((f) => !(isVendorPath(f, root) && !trackedSet.has(f)));
-  const skipped = raw.filter((f) => isVendorPath(f, root) && !trackedSet.has(f));
+  const { mine, unowned: foreign, skipped, foreign: otherTasks } = taskWorktreeChanges(db, root, task);
   if (skipped.length) {
     console.error(`跳过 ${skipped.length} 个依赖/构建产物（不是交付物）：${skipped.slice(0, 3).join("、")}${skipped.length > 3 ? " …" : ""}`);
   }
-  const mine = dirty.filter((f) => inScope(f, task.scope));
-  const foreign = dirty.filter((f) => !inScope(f, task.scope) && !f.startsWith(".devcontrol/"));
+  if (otherTasks.length) {
+    console.error(`保留其他在办任务的 ${otherTasks.length} 个改动（${[...new Set(otherTasks.map((item) => item.task))].join("、")}）`);
+  }
   if (foreign.length) {
     // scope 里若有一条带着空白，说明它是被整串塞进来的（老数据或别的入口）。
     // 报错里必须看得出来「这是一条」，不能长得跟两个文件一模一样——否则这句话
