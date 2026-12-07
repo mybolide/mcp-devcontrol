@@ -1,5 +1,5 @@
 <!-- mcp-probe:context begin — auto-generated; re-run init_project_context updates this block only -->
-<!-- mcp-probe:context-version: 4.0.3-rc.1 -->
+<!-- mcp-probe:context-version: 4.1.1 -->
 ## MCP (call first)
 Requires mcp-probe-kit. Before coding, read Skill: @.agents/skills/mcp-probe-kit/SKILL.md (or [When to call MCP](.agents/skills/mcp-probe-kit/SKILL.md)) (Skill file auto-created on first MCP call).
 
@@ -15,6 +15,11 @@ Requires mcp-probe-kit. Before coding, read Skill: @.agents/skills/mcp-probe-kit
 
 Context: read [project-context](./docs/project-context.md) after Agent creates it (`init_project_context` + templates)
 Graph: read [latest](./docs/graph-insights/latest.md) after Agent saves code_insight output (save_to_docs=true)
+History Session (default ON; disable with `MCP_HISTORY_SESSION=0|false|off`; see Skill “History Session” rules):
+- **Write**: bootstrap at conversation start (server mints `hs_<uuid>` when the host has no session id — do not share `project-active`); checkpoint before each final reply (echo prior `session_key`/`expected_path` + `raw_user_input`/`user_intent`)
+- **Minimum checkpoint**: fill `findings`/`decisions`/`files_changed`/`tests`/`runtime_state`/`next_actions` (use explicit placeholders when empty — no bare empty arrays)
+- **Read**: bounded bootstrap state first; `history_session_search` → `history_session_read` for exact older context
+- Archives under `docs/history-session/` (gitignore; do not commit); soft-rotate on limits; separate from Memory/Qdrant; “continue” with an open Plan → `resume_plan` first
 Memory (requires MEMORY_* env):
 - Search: `start_*` auto-injects full memory hits; use `search_memory` mid-task; `read_memory_asset` for a specific id
 - Store: do NOT use source_project/source_path for cross-repo pools; put paths in content; write keyword-rich summary
